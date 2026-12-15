@@ -1,3 +1,0 @@
-int id status 0x7f010000
-int layout activity_device_demo 0x7f020000
-int xml hiusb_accessory_filter 0x7f030000

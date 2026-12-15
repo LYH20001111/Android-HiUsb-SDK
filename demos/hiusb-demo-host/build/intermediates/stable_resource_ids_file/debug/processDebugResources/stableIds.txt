@@ -1,9 +1,0 @@
-com.example.hiusb.demo.host:id/btn_slow_query = 0x7f010005
-com.example.hiusb.demo.host:id/btn_query = 0x7f010004
-com.example.hiusb.demo.host:id/btn_pay = 0x7f010003
-com.example.hiusb.demo.host:xml/hiusb_accessory_filter = 0x7f030000
-com.example.hiusb.demo.host:id/btn_clear = 0x7f010000
-com.example.hiusb.demo.host:id/btn_disconnect = 0x7f010002
-com.example.hiusb.demo.host:layout/activity_host_demo = 0x7f020000
-com.example.hiusb.demo.host:id/status = 0x7f010006
-com.example.hiusb.demo.host:id/btn_connect = 0x7f010001

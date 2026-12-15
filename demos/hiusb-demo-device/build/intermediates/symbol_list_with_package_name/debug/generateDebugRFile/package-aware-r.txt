@@ -1,3 +1,0 @@
-com.example.hiusb.demo.device
-id status
-layout activity_device_demo

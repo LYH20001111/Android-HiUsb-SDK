@@ -1,2 +1,0 @@
-int id status 0x0
-int layout activity_device_demo 0x0

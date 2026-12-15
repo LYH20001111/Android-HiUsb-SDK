@@ -1,0 +1,36 @@
+# ── Gradle 构建产物与缓存（每次迭代都会变化，可随时重新生成）──
+.gradle/
+build/
+gradle-app.setting
+.gradletasknamecache
+
+# ── Android Studio / IntelliJ 本地配置 ──
+.idea/
+*.iml
+*.ipr
+*.iws
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ── 本机环境配置（含 sdk.dir 等绝对路径）──
+local.properties
+
+# ── 项目内下载的工具链与临时截图 ──
+.android-sdk/
+.build-tools/
+.screenshots/
+
+# ── 系统与日志文件 ──
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.hprof
+
+# ── 打包/编译产物兜底（导出到 build/ 之外时同样忽略）──
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
