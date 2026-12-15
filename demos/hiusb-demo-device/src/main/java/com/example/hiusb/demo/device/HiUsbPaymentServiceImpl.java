@@ -6,7 +6,7 @@ import com.newlandnpt.sdk.hiusb.api.request.PaymentRequest;
 import com.newlandnpt.sdk.hiusb.api.response.PaymentResponse;
 import com.newlandnpt.sdk.hiusb.api.service.HiUsbPaymentService;
 
-@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01", services = {HiUsbPaymentService.class})
+@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01")
 public class HiUsbPaymentServiceImpl extends HiUsbPaymentService {
 
     @Override

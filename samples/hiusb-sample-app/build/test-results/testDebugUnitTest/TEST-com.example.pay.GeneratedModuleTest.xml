@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.example.pay.GeneratedModuleTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:30:34.837Z" hostname="DESKTOP-QH50E51" time="0.033">
+<testsuite name="com.example.pay.GeneratedModuleTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-15T07:09:15.591Z" hostname="DESKTOP-QH50E51" time="0.224">
   <properties/>
-  <testcase name="contractIsStable" classname="com.example.pay.GeneratedModuleTest" time="0.008"/>
-  <testcase name="exposesAllServices" classname="com.example.pay.GeneratedModuleTest" time="0.003"/>
-  <testcase name="registersGeneratedAdapters" classname="com.example.pay.GeneratedModuleTest" time="0.003"/>
-  <testcase name="createsServiceInstances" classname="com.example.pay.GeneratedModuleTest" time="0.003"/>
-  <testcase name="contractCoversDeclaredServices" classname="com.example.pay.GeneratedModuleTest" time="0.003"/>
-  <testcase name="dispatchesRequestThroughGeneratedCode" classname="com.example.pay.GeneratedModuleTest" time="0.004"/>
-  <testcase name="createsProxiesWithoutReflection" classname="com.example.pay.GeneratedModuleTest" time="0.004"/>
-  <testcase name="rejectsUnknownMethod" classname="com.example.pay.GeneratedModuleTest" time="0.002"/>
-  <testcase name="exposesAppMetadata" classname="com.example.pay.GeneratedModuleTest" time="0.002"/>
+  <testcase name="contractIsStable" classname="com.example.pay.GeneratedModuleTest" time="0.025"/>
+  <testcase name="exposesAllServices" classname="com.example.pay.GeneratedModuleTest" time="0.027"/>
+  <testcase name="registersGeneratedAdapters" classname="com.example.pay.GeneratedModuleTest" time="0.026"/>
+  <testcase name="createsServiceInstances" classname="com.example.pay.GeneratedModuleTest" time="0.028"/>
+  <testcase name="contractCoversDeclaredServices" classname="com.example.pay.GeneratedModuleTest" time="0.028"/>
+  <testcase name="dispatchesRequestThroughGeneratedCode" classname="com.example.pay.GeneratedModuleTest" time="0.036"/>
+  <testcase name="createsProxiesWithoutReflection" classname="com.example.pay.GeneratedModuleTest" time="0.023"/>
+  <testcase name="rejectsUnknownMethod" classname="com.example.pay.GeneratedModuleTest" time="0.014"/>
+  <testcase name="exposesAppMetadata" classname="com.example.pay.GeneratedModuleTest" time="0.016"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

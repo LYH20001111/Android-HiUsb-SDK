@@ -10,6 +10,9 @@ import java.lang.annotation.Target;
  * <p>
  * 标注在 Service 实现类上。相同 id 的多个实现类会被合并为同一个应用，
  * 因此一个应用可以拥有多个 Service，一个 APK 也可以拥有多个应用。
+ * <p>
+ * 应用对外提供的 Service 由实现类的父类链自动推导：父类链上带
+ * {@code @HiUsbMethod} 的类即为该应用提供的 Service。
  */
 @Retention(RetentionPolicy.SOURCE)
 @Target(ElementType.TYPE)
@@ -22,9 +25,4 @@ public @interface HiUsbApp {
     String version() default "1.0.0";
 
     boolean enabled() default true;
-
-    /**
-     * 该实现类对外提供的 Service。为空时从父类自动推导。
-     */
-    Class<?>[] services() default {};
 }

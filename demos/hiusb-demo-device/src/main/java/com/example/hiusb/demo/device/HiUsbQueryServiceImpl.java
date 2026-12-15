@@ -6,7 +6,7 @@ import com.newlandnpt.sdk.hiusb.api.request.QueryRequest;
 import com.newlandnpt.sdk.hiusb.api.response.QueryResponse;
 import com.newlandnpt.sdk.hiusb.api.service.HiUsbQueryService;
 
-@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01", services = {HiUsbQueryService.class})
+@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01")
 public class HiUsbQueryServiceImpl extends HiUsbQueryService implements AutoCloseable {
 
     private volatile boolean closed;

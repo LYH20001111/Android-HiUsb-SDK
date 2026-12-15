@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.example.pay.EndToEndTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:30:31.768Z" hostname="DESKTOP-QH50E51" time="3.065">
+<testsuite name="com.example.pay.EndToEndTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-15T07:09:12.110Z" hostname="DESKTOP-QH50E51" time="3.472">
   <properties/>
-  <testcase name="rejectsRequestWhenDeviceIsBusy" classname="com.example.pay.EndToEndTest" time="0.973"/>
-  <testcase name="convertsBusinessExceptionToInternalError" classname="com.example.pay.EndToEndTest" time="0.049"/>
-  <testcase name="deliversCallbackOnlyOnceWhenResponseArrivesLate" classname="com.example.pay.EndToEndTest" time="1.331"/>
-  <testcase name="exposesConnectionStateTransitions" classname="com.example.pay.EndToEndTest" time="0.028"/>
-  <testcase name="rejectsServiceWhenFingerprintMismatch" classname="com.example.pay.EndToEndTest" time="0.029"/>
-  <testcase name="invalidatesProxyAfterDisconnect" classname="com.example.pay.EndToEndTest" time="0.028"/>
-  <testcase name="reportsBusinessErrorFromDevice" classname="com.example.pay.EndToEndTest" time="0.034"/>
-  <testcase name="timesOutSingleRequestWithoutAffectingOthers" classname="com.example.pay.EndToEndTest" time="0.429"/>
-  <testcase name="establishesSessionAndCallsRemoteMethod" classname="com.example.pay.EndToEndTest" time="0.028"/>
-  <testcase name="failsPendingRequestsWhenDisconnected" classname="com.example.pay.EndToEndTest" time="0.128"/>
+  <testcase name="rejectsRequestWhenDeviceIsBusy" classname="com.example.pay.EndToEndTest" time="1.14"/>
+  <testcase name="convertsBusinessExceptionToInternalError" classname="com.example.pay.EndToEndTest" time="0.097"/>
+  <testcase name="deliversCallbackOnlyOnceWhenResponseArrivesLate" classname="com.example.pay.EndToEndTest" time="1.352"/>
+  <testcase name="exposesConnectionStateTransitions" classname="com.example.pay.EndToEndTest" time="0.064"/>
+  <testcase name="rejectsServiceWhenFingerprintMismatch" classname="com.example.pay.EndToEndTest" time="0.06"/>
+  <testcase name="invalidatesProxyAfterDisconnect" classname="com.example.pay.EndToEndTest" time="0.048"/>
+  <testcase name="reportsBusinessErrorFromDevice" classname="com.example.pay.EndToEndTest" time="0.05"/>
+  <testcase name="timesOutSingleRequestWithoutAffectingOthers" classname="com.example.pay.EndToEndTest" time="0.447"/>
+  <testcase name="establishesSessionAndCallsRemoteMethod" classname="com.example.pay.EndToEndTest" time="0.049"/>
+  <testcase name="failsPendingRequestsWhenDisconnected" classname="com.example.pay.EndToEndTest" time="0.15"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

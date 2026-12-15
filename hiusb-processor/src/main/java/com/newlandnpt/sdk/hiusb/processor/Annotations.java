@@ -1,14 +1,11 @@
 package com.newlandnpt.sdk.hiusb.processor;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.type.TypeMirror;
 
 final class Annotations {
 
@@ -38,34 +35,6 @@ final class Annotations {
             }
         }
         return false;
-    }
-
-    static List<TypeMirror> typeList(Element element, String annotationType, String key) {
-        List<TypeMirror> types = new ArrayList<>();
-        for (AnnotationMirror mirror : element.getAnnotationMirrors()) {
-            if (!mirror.getAnnotationType().toString().equals(annotationType)) {
-                continue;
-            }
-            for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry
-                    : mirror.getElementValues().entrySet()) {
-                if (!entry.getKey().getSimpleName().contentEquals(key)) {
-                    continue;
-                }
-                Object value = entry.getValue().getValue();
-                if (!(value instanceof List)) {
-                    continue;
-                }
-                for (Object item : (List<?>) value) {
-                    if (item instanceof AnnotationValue) {
-                        Object itemValue = ((AnnotationValue) item).getValue();
-                        if (itemValue instanceof TypeMirror) {
-                            types.add((TypeMirror) itemValue);
-                        }
-                    }
-                }
-            }
-        }
-        return types;
     }
 
     private static Object valueOf(Element element, String annotationType, String key) {

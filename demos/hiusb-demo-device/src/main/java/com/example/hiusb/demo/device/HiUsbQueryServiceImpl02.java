@@ -10,7 +10,7 @@ import com.newlandnpt.sdk.hiusb.api.service.HiUsbQueryService;
  * 第二个逻辑应用：与 HiUsbDemo_01 提供同一个 Service，但 appId 独立，
  * 用于验证 Host 端按 appId 选择目标应用。
  */
-@HiUsbApp(id = "HiUsbDemo_02", name = "查询应用 02", services = {HiUsbQueryService.class})
+@HiUsbApp(id = "HiUsbDemo_02", name = "查询应用 02")
 public class HiUsbQueryServiceImpl02 extends HiUsbQueryService {
 
     @Override

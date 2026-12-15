@@ -224,12 +224,9 @@ public final class HiUsbProcessor extends AbstractProcessor {
             return true;
         }
 
-        List<TypeElement> serviceTypes = declaredServiceTypes(appType);
+        List<TypeElement> serviceTypes = deriveServices(appType);
         if (serviceTypes.isEmpty()) {
-            serviceTypes.addAll(deriveServices(appType));
-        }
-        if (serviceTypes.isEmpty()) {
-            error(appType, "@HiUsbApp class must implement a HiUsbServices subclass or declare services");
+            error(appType, "@HiUsbApp class must extend a service with @HiUsbMethod");
             return false;
         }
 
@@ -267,19 +264,6 @@ public final class HiUsbProcessor extends AbstractProcessor {
             accumulator.services.add(descriptor);
         }
         return collected;
-    }
-
-    private List<TypeElement> declaredServiceTypes(TypeElement appType) {
-        List<TypeElement> serviceTypes = new ArrayList<>();
-        for (TypeMirror declared : Annotations.typeList(appType, APP_ANNOTATION, "services")) {
-            Element element = types.asElement(declared);
-            if (!(element instanceof TypeElement) || element.getKind() != ElementKind.CLASS) {
-                error(appType, "declared service must be a class: " + declared);
-                continue;
-            }
-            serviceTypes.add((TypeElement) element);
-        }
-        return serviceTypes;
     }
 
     private List<TypeElement> deriveServices(TypeElement appType) {

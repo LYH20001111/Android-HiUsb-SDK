@@ -298,8 +298,7 @@ Device 业务 APK 通过 `@HiUsbApp` 声明自己提供的业务 App，注解标
 ```java
 @HiUsbApp(
     id = "HiUsbDemo_01",
-    name = "支付应用 01",
-    services = {HiUsbPaymentService.class, HiUsbQueryService.class}
+    name = "支付应用 01"
 )
 public class HiUsbPaymentServiceImpl extends HiUsbPaymentService {
 }
@@ -309,7 +308,7 @@ public class HiUsbPaymentServiceImpl extends HiUsbPaymentService {
 
 - `id` 是逻辑 App 唯一标识，由 Device 侧自定义，不依赖 Host 端任何配置。
 - `name` 是用于展示和诊断的名称。
-- `services` 可省略：省略时从实现类的父类链自动推导。
+- 应用提供的 Service 由实现类的父类链自动推导：父类链上带 `@HiUsbMethod` 的类即为该 App 的 Service，无需显式声明。
 - `@HiUsbApp` 使用 SOURCE Retention。
 - 一个 APK 允许声明多个 App，`id` 必须唯一。
 - 相同 `id` 标注在多个实现类上时，会合并为同一个 App（用于一个 App 拥有多个 Service）。
@@ -318,21 +317,22 @@ public class HiUsbPaymentServiceImpl extends HiUsbPaymentService {
 一个 APK 注册多个 App 的示例：
 
 ```java
-@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01", services = HiUsbPaymentService.class)
+@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01")
 public class HiUsbPaymentServiceImpl extends HiUsbPaymentService { }
 
-@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01", services = HiUsbQueryService.class)
+@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01")
 public class HiUsbQueryServiceImpl extends HiUsbQueryService { }
 
-@HiUsbApp(id = "HiUsbDemo_02", name = "查询应用 02", services = HiUsbQueryService.class)
+@HiUsbApp(id = "HiUsbDemo_02", name = "查询应用 02")
 public class HiUsbQueryServiceImpl02 extends HiUsbQueryService { }
 ```
 
 上例中 `HiUsbDemo_01` 提供两个 Service，`HiUsbDemo_02` 提供同一个 `HiUsbQueryService`，
 Host 通过 `getService(HiUsbQueryService.class, appId)` 明确指定目标应用。
 
-> 注意：注解处理器无法读取已编译 AAR 中的 `@HiUsbMethod`，因此 Device 端的 Service
-> 发现完全依赖 `@HiUsbApp` 的 `services` 声明或实现类父类推导，不做全局扫描。
+> 注意：注解处理器无法对 `@HiUsbMethod` 做全局扫描（`getElementsAnnotatedWith` 只覆盖当前
+> 编译单元的源码），因此 Device 端的 Service 发现通过实现类父类链完成，父类链上的
+> `@HiUsbMethod`（CLASS Retention）会从已编译 AAR 的 class 文件中正常读取。
 
 ### 5.2 Service 定义
 
@@ -368,8 +368,7 @@ Device 业务开发者只需要实现业务方法，并在实现类上标注 `@H
 ```java
 @HiUsbApp(
     id = "HiUsbDemo_01",
-    name = "支付应用 01",
-    services = HiUsbPaymentService.class
+    name = "支付应用 01"
 )
 public class HiUsbPaymentServiceImpl extends HiUsbPaymentService {
 
@@ -599,7 +598,7 @@ com.newlandnpt.sdk.hiusb.generated
 
 - `@HiUsbApp` 缺少必要字段（`id`、`name`）。
 - `@HiUsbApp` 标注在抽象类、泛型类或没有 public 无参构造器的类上。
-- `@HiUsbApp` 所在类既未实现 `HiUsbServices` 子类，也未声明 `services`。
+- `@HiUsbApp` 所在类未继承任何带 `@HiUsbMethod` 的 Service。
 - 同一 APK 内出现重复的 `appId` 时按合并处理，但若多个实现类声明了同一个 Service 则报错。
 - Service 未继承 `HiUsbServices`。
 - 远程方法不是 public abstract。
@@ -1794,7 +1793,7 @@ SDK 应捕获业务执行异常并转换为统一错误 Response。
 |---|---|
 | 25.66 | Host 端不写 `@HiUsbApp`，不配置注解处理器 |
 | 25.67 | Proxy、Adapter、Fingerprint 与契约索引在 `hiusb-api` 编译期生成并随 AAR 发布 |
-| 25.68 | `@HiUsbApp` 标注在 Service 实现类上，`services` 可省略并由父类推导 |
+| 25.68 | `@HiUsbApp` 标注在 Service 实现类上，App 的 Service 由父类链自动推导，注解不再提供 `services` 参数 |
 | 25.69 | 一个 APK 允许声明多个 App，`appId` 唯一；相同 `appId` 的实现类合并为一个 App |
 | 25.70 | `getService(Class, appId)` 必须显式指定目标应用 |
 | 25.71 | App ID 不参与 API Fingerprint |
