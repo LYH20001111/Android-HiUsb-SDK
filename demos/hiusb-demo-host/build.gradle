@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.hiusb.demo.host'
+    compileSdk rootProject.ext.compileSdk as int
+
+    defaultConfig {
+        applicationId 'com.example.hiusb.demo.host'
+        minSdk rootProject.ext.minSdk as int
+        targetSdk rootProject.ext.targetSdk as int
+        versionCode 1
+        versionName '1.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation files('libs/hiusb-2.1.1.aar')
+    annotationProcessor files('libs/hiusb-processor-2.1.1.jar')
+
+    implementation libs.moshi
+    implementation libs.okio
+}

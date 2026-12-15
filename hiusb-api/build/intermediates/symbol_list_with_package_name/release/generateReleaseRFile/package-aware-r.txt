@@ -1,0 +1,2 @@
+com.newlandnpt.sdk.hiusb.api
+xml hiusb_accessory_filter

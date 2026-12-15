@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'com.example.pay'
+    compileSdk rootProject.ext.compileSdk as int
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdk as int
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    api project(':hiusb-api')
+    annotationProcessor project(':hiusb-processor')
+
+    testImplementation libs.junit
+}

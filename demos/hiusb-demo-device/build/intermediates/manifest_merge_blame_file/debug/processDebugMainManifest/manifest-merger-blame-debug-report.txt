@@ -1,0 +1,84 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.example.hiusb.demo.device"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="23"
+8-->INJECTED
+9        android:targetSdkVersion="36" />
+9-->INJECTED
+10
+11    <uses-feature
+11-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:4:5-6:36
+12        android:name="android.hardware.usb.accessory"
+12-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:5:9-54
+13        android:required="false" />
+13-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:6:9-33
+14    <uses-feature
+14-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:7:5-9:36
+15        android:name="android.hardware.usb.host"
+15-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:8:9-49
+16        android:required="false" />
+16-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:9:9-33
+17
+18    <application
+18-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:8:5-29:19
+19        android:allowBackup="false"
+19-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:9:9-36
+20        android:debuggable="true"
+21        android:extractNativeLibs="false"
+21-->INJECTED
+22        android:label="HiUsb 程序B (Device)"
+22-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:10:9-43
+23        android:testOnly="true"
+24        android:theme="@android:style/Theme.Material.Light" >
+24-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:11:9-60
+25        <activity
+25-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:13:9-27:20
+26            android:name="com.example.hiusb.demo.device.HiUsbDeviceDemoActivity"
+26-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:14:13-52
+27            android:exported="true"
+27-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:15:13-36
+28            android:label="HiUsb 程序B (Device)" >
+28-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:16:13-47
+29            <intent-filter>
+29-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:17:13-20:29
+30                <action android:name="android.intent.action.MAIN" />
+30-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:18:17-69
+30-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:18:25-66
+31
+32                <category android:name="android.intent.category.LAUNCHER" />
+32-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:19:17-77
+32-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:19:27-74
+33            </intent-filter>
+34            <intent-filter>
+34-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:21:13-23:29
+35                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+35-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:22:17-93
+35-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:22:25-90
+36            </intent-filter>
+37
+38            <meta-data
+38-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:24:13-26:66
+39                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+39-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:25:17-82
+40                android:resource="@xml/hiusb_accessory_filter" />
+40-->D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-device\src\main\AndroidManifest.xml:26:17-63
+41        </activity>
+42
+43        <provider
+43-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:15:9-19:40
+44            android:name="com.newlandnpt.sdk.hiusb.android.HiUsbInitializerProvider"
+44-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:16:13-85
+45            android:authorities="com.example.hiusb.demo.device.hiusb.initializer"
+45-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:17:13-69
+46            android:exported="false"
+46-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:18:13-37
+47            android:initOrder="1000" />
+47-->[hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\60680966bf77d4b2bb1ff4015ad6257e\transformed\hiusb-2.1.1\AndroidManifest.xml:19:13-37
+48    </application>
+49
+50</manifest>

@@ -1,0 +1,47 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+java {
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 11
+}
+
+dependencies {
+    implementation libs.javapoet
+
+    testImplementation libs.junit
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude 'META-INF/MANIFEST.MF'
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+}
+
+publishing {
+    publications {
+        release(MavenPublication) {
+            from components.java
+            groupId = rootProject.ext.sdkGroup
+            artifactId = 'hiusb-processor'
+            version = rootProject.ext.sdkVersion
+            pom {
+                name = 'HiUsb SDK annotation processor'
+                description = 'Compile time code generation for HiUsb SDK services, proxies and JSON adapters.'
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'local'
+            url = layout.buildDirectory.dir('repo')
+        }
+    }
+}

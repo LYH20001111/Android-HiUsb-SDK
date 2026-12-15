@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:22:12.695Z" hostname="DESKTOP-QH50E51" time="0.016">
+  <properties/>
+  <testcase name="readsFullFrameInSinglePush" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.003"/>
+  <testcase name="handlesTenThousandFrames" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.005"/>
+  <testcase name="readsHalfHeader" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <testcase name="readsHalfPayload" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.001"/>
+  <testcase name="rejectsNegativeLength" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <testcase name="readsStickyFrames" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <testcase name="encodesBigEndianLength" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <testcase name="readsByteByByte" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.001"/>
+  <testcase name="rejectsZeroLength" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <testcase name="rejectsOversizedLength" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <testcase name="acceptsMaximumFrame" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.006"/>
+  <testcase name="readsTailAndHeadInOnePush" classname="com.newlandnpt.sdk.hiusb.transport.FrameReaderTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

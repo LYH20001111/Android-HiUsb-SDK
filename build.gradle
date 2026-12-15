@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.library' version '9.1.0' apply false
+    id 'com.android.application' version '9.1.0' apply false
+}
+
+ext {
+    sdkVersion = '2.1.1'
+    sdkGroup = 'com.newlandnpt.sdk'
+    sdkArtifact = 'hiusb'
+
+    compileSdk = 36
+    minSdk = 23
+    targetSdk = 36
+}
+
+subprojects {
+    group = rootProject.ext.sdkGroup
+    version = rootProject.ext.sdkVersion
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+    tasks.withType(Test).configureEach {
+        testLogging {
+            events 'failed'
+            exceptionFormat = 'full'
+        }
+    }
+}

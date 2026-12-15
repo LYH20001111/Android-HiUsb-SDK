@@ -1,0 +1,9 @@
+com.example.hiusb.demo.host
+id btn_clear
+id btn_connect
+id btn_disconnect
+id btn_pay
+id btn_query
+id btn_slow_query
+id status
+layout activity_host_demo

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature
+        android:name="android.hardware.usb.accessory"
+        android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:label="HiUsb 程序B (Device)"
+        android:theme="@android:style/Theme.Material.Light">
+
+        <activity
+            android:name=".HiUsbDeviceDemoActivity"
+            android:exported="true"
+            android:label="HiUsb 程序B (Device)">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+                android:resource="@xml/hiusb_accessory_filter" />
+        </activity>
+
+    </application>
+
+</manifest>

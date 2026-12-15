@@ -1,0 +1,2 @@
+-keep class com.newlandnpt.sdk.hiusb.generated.** { *; }
+-keep class com.newlandnpt.sdk.hiusb.android.HiUsbInitializerProvider { *; }

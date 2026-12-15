@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'hiusb-sdk'
+
+include ':hiusb-api'
+include ':hiusb-processor'
+include ':samples:hiusb-sample-app'
+include ':demos:hiusb-demo-host'
+include ':demos:hiusb-demo-device'

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.hiusb.demo.device"
+    android:versionCode="1"
+    android:versionName="1.0" >
+
+    <uses-sdk
+        android:minSdkVersion="23"
+        android:targetSdkVersion="36" />
+
+    <uses-feature
+        android:name="android.hardware.usb.accessory"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:debuggable="true"
+        android:extractNativeLibs="false"
+        android:label="HiUsb 程序B (Device)"
+        android:testOnly="true"
+        android:theme="@android:style/Theme.Material.Light" >
+        <activity
+            android:name="com.example.hiusb.demo.device.HiUsbDeviceDemoActivity"
+            android:exported="true"
+            android:label="HiUsb 程序B (Device)" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.hardware.usb.action.USB_ACCESSORY_ATTACHED"
+                android:resource="@xml/hiusb_accessory_filter" />
+        </activity>
+
+        <provider
+            android:name="com.newlandnpt.sdk.hiusb.android.HiUsbInitializerProvider"
+            android:authorities="com.example.hiusb.demo.device.hiusb.initializer"
+            android:exported="false"
+            android:initOrder="1000" />
+    </application>
+
+</manifest>

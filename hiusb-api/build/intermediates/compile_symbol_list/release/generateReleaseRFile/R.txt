@@ -1,0 +1,1 @@
+int xml hiusb_accessory_filter 0x0

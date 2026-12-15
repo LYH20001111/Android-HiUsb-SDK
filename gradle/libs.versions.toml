@@ -1,0 +1,14 @@
+[versions]
+moshi = "1.15.2"
+okio = "3.9.1"
+javapoet = "1.13.0"
+junit = "4.13.2"
+compileSdk = "36"
+minSdk = "23"
+targetSdk = "36"
+
+[libraries]
+moshi = { module = "com.squareup.moshi:moshi", version.ref = "moshi" }
+okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
+javapoet = { module = "com.squareup:javapoet", version.ref = "javapoet" }
+junit = { module = "junit:junit", version.ref = "junit" }

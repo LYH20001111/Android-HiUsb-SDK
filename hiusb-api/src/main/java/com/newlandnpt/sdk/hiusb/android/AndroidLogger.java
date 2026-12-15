@@ -1,0 +1,26 @@
+package com.newlandnpt.sdk.hiusb.android;
+
+import com.newlandnpt.sdk.hiusb.api.log.HiUsbLogger;
+
+final class AndroidLogger implements HiUsbLogger {
+
+    @Override
+    public void d(String tag, String message) {
+        android.util.Log.d(tag, message);
+    }
+
+    @Override
+    public void i(String tag, String message) {
+        android.util.Log.i(tag, message);
+    }
+
+    @Override
+    public void w(String tag, String message) {
+        android.util.Log.w(tag, message);
+    }
+
+    @Override
+    public void e(String tag, String message, Throwable throwable) {
+        android.util.Log.e(tag, message, throwable);
+    }
+}

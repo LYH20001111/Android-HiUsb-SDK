@@ -1,0 +1,266 @@
+package com.newlandnpt.sdk.hiusb.android;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+
+import com.newlandnpt.sdk.hiusb.api.HiUsbConfig;
+import com.newlandnpt.sdk.hiusb.api.listener.HiUsbConnectionListener;
+import com.newlandnpt.sdk.hiusb.api.HiUsbConnectionState;
+import com.newlandnpt.sdk.hiusb.api.error.HiUsbErrorCode;
+import com.newlandnpt.sdk.hiusb.api.error.HiUsbException;
+import com.newlandnpt.sdk.hiusb.api.log.HiUsbLog;
+import com.newlandnpt.sdk.hiusb.api.service.HiUsbServices;
+import com.newlandnpt.sdk.hiusb.host.HiUsbHostCore;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbModule;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbModules;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+
+public final class HiUsbClient {
+
+    public interface UsbDeviceListener {
+
+        void onUsbDeviceAttached(UsbDevice device);
+
+        void onUsbDeviceDetached(UsbDevice device);
+    }
+
+    private static final String TAG = "HiUsbClient";
+
+    private final Context context;
+    private final HiUsbManagerHolder managerHolder;
+    private final HiUsbConfig config;
+    private final HiUsbModule module;
+    private final Executor callbackExecutor;
+    private final List<HiUsbConnectionListener> connectionListeners = new CopyOnWriteArrayList<>();
+    private final List<UsbDeviceListener> deviceListeners = new CopyOnWriteArrayList<>();
+
+    private volatile HiUsbHostCore core;
+    private volatile boolean released;
+
+    private HiUsbClient(Context context, HiUsbConfig config) {
+        this.context = context.getApplicationContext();
+        this.config = config == null ? HiUsbConfig.defaults() : config;
+        this.module = HiUsbModules.load();
+        this.managerHolder = new HiUsbManagerHolder(this.context, deviceListeners);
+        final Handler handler = new Handler(Looper.getMainLooper());
+        this.callbackExecutor = new Executor() {
+            @Override
+            public void execute(Runnable command) {
+                handler.post(command);
+            }
+        };
+    }
+
+    public static HiUsbClient create(Context context) {
+        return create(context, HiUsbConfig.defaults());
+    }
+
+    public static HiUsbClient create(Context context, HiUsbConfig config) {
+        if (context == null) {
+            throw new HiUsbException(HiUsbErrorCode.RUNTIME_INIT_FAILED, "context == null");
+        }
+        HiUsbLog.setLogger(new AndroidLogger());
+        return new HiUsbClient(context, config);
+    }
+
+    public void connect() {
+        List<UsbDevice> devices = usbDevices();
+        if (devices.isEmpty()) {
+            throw new HiUsbException(HiUsbErrorCode.USB_DEVICE_NOT_FOUND, "no usb device attached");
+        }
+        if (devices.size() > 1) {
+            throw new HiUsbException(HiUsbErrorCode.USB_DEVICE_AMBIGUOUS,
+                    "multiple usb devices attached, choose one explicitly");
+        }
+        connect(devices.get(0));
+    }
+
+    public void connect(UsbDevice device) {
+        ensureNotReleased();
+        if (device == null) {
+            throw new HiUsbException(HiUsbErrorCode.USB_DEVICE_NOT_FOUND, "device == null");
+        }
+        HiUsbHostCore current = core;
+        if (current != null) {
+            current.release();
+        }
+        HiUsbHostCore created = HiUsbHostCore.create(module,
+                new AoaHostTransportProvider(context, device), config, callbackExecutor);
+        for (HiUsbConnectionListener listener : connectionListeners) {
+            created.addConnectionListener(listener);
+        }
+        core = created;
+        created.connect();
+    }
+
+    public void disconnect() {
+        HiUsbHostCore current = core;
+        if (current != null) {
+            current.disconnect();
+        }
+    }
+
+    public boolean isConnected() {
+        HiUsbHostCore current = core;
+        return current != null && current.isConnected();
+    }
+
+    public HiUsbConnectionState getConnectionState() {
+        HiUsbHostCore current = core;
+        return current == null ? HiUsbConnectionState.DISCONNECTED : current.getConnectionState();
+    }
+
+    public String sessionId() {
+        HiUsbHostCore current = core;
+        return current == null ? null : current.sessionId();
+    }
+
+    public <T extends HiUsbServices> T getService(Class<T> serviceType) {
+        ensureNotReleased();
+        HiUsbHostCore current = core;
+        if (current == null) {
+            throw new HiUsbException(HiUsbErrorCode.SESSION_NOT_ESTABLISHED, "client is not connected");
+        }
+        return current.getService(serviceType);
+    }
+
+    public void addConnectionListener(HiUsbConnectionListener listener) {
+        if (listener == null) {
+            return;
+        }
+        connectionListeners.add(listener);
+        HiUsbHostCore current = core;
+        if (current != null) {
+            current.addConnectionListener(listener);
+        }
+    }
+
+    public void removeConnectionListener(HiUsbConnectionListener listener) {
+        connectionListeners.remove(listener);
+        HiUsbHostCore current = core;
+        if (current != null) {
+            current.removeConnectionListener(listener);
+        }
+    }
+
+    public void addUsbDeviceListener(UsbDeviceListener listener) {
+        if (listener != null) {
+            deviceListeners.add(listener);
+        }
+    }
+
+    public void removeUsbDeviceListener(UsbDeviceListener listener) {
+        deviceListeners.remove(listener);
+    }
+
+    public List<UsbDevice> usbDevices() {
+        List<UsbDevice> devices = new ArrayList<>();
+        UsbManager usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
+        if (usbManager != null) {
+            devices.addAll(usbManager.getDeviceList().values());
+        }
+        return devices;
+    }
+
+    public void release() {
+        if (released) {
+            return;
+        }
+        released = true;
+        HiUsbHostCore current = core;
+        core = null;
+        if (current != null) {
+            current.release();
+        }
+        managerHolder.release();
+    }
+
+    private void ensureNotReleased() {
+        if (released) {
+            throw new HiUsbException(HiUsbErrorCode.SESSION_INVALID_STATE, "client has been released");
+        }
+    }
+
+    private static final class HiUsbManagerHolder {
+
+        private final Context context;
+        private final List<UsbDeviceListener> listeners;
+        private final Handler mainHandler = new Handler(Looper.getMainLooper());
+        private BroadcastReceiver receiver;
+
+        HiUsbManagerHolder(Context context, List<UsbDeviceListener> listeners) {
+            this.context = context;
+            this.listeners = listeners;
+            register();
+        }
+
+        private void register() {
+            receiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context receiverContext, Intent intent) {
+                    UsbDevice device = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                    if (device == null) {
+                        return;
+                    }
+                    if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) {
+                        notifyAttached(device);
+                    } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())) {
+                        notifyDetached(device);
+                    }
+                }
+            };
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+            filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                context.registerReceiver(receiver, filter);
+            }
+        }
+
+        private void notifyAttached(final UsbDevice device) {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    for (UsbDeviceListener listener : listeners) {
+                        listener.onUsbDeviceAttached(device);
+                    }
+                }
+            });
+        }
+
+        private void notifyDetached(final UsbDevice device) {
+            mainHandler.post(new Runnable() {
+                @Override
+                public void run() {
+                    for (UsbDeviceListener listener : listeners) {
+                        listener.onUsbDeviceDetached(device);
+                    }
+                }
+            });
+        }
+
+        void release() {
+            if (receiver != null) {
+                try {
+                    context.unregisterReceiver(receiver);
+                } catch (IllegalArgumentException e) {
+                    HiUsbLog.w(TAG, "usb receiver was already unregistered");
+                }
+                receiver = null;
+            }
+        }
+    }
+}

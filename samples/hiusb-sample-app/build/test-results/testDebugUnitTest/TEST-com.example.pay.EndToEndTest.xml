@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.pay.EndToEndTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T07:03:10.091Z" hostname="DESKTOP-QH50E51" time="3.026">
+  <properties/>
+  <testcase name="rejectsRequestWhenDeviceIsBusy" classname="com.example.pay.EndToEndTest" time="0.962"/>
+  <testcase name="convertsBusinessExceptionToInternalError" classname="com.example.pay.EndToEndTest" time="0.048"/>
+  <testcase name="deliversCallbackOnlyOnceWhenResponseArrivesLate" classname="com.example.pay.EndToEndTest" time="1.325"/>
+  <testcase name="exposesConnectionStateTransitions" classname="com.example.pay.EndToEndTest" time="0.024"/>
+  <testcase name="rejectsServiceWhenFingerprintMismatch" classname="com.example.pay.EndToEndTest" time="0.028"/>
+  <testcase name="invalidatesProxyAfterDisconnect" classname="com.example.pay.EndToEndTest" time="0.025"/>
+  <testcase name="reportsBusinessErrorFromDevice" classname="com.example.pay.EndToEndTest" time="0.026"/>
+  <testcase name="timesOutSingleRequestWithoutAffectingOthers" classname="com.example.pay.EndToEndTest" time="0.429"/>
+  <testcase name="establishesSessionAndCallsRemoteMethod" classname="com.example.pay.EndToEndTest" time="0.026"/>
+  <testcase name="failsPendingRequestsWhenDisconnected" classname="com.example.pay.EndToEndTest" time="0.125"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,3 @@
+com.example.hiusb.demo.device:xml/hiusb_accessory_filter = 0x7f030000
+com.example.hiusb.demo.device:layout/activity_device_demo = 0x7f020000
+com.example.hiusb.demo.device:id/status = 0x7f010000

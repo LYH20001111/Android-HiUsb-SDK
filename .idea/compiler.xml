@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <bytecodeTargetLevel target="25">
+      <module name="hiusb-sdk.hiusb-api.test" target="11" />
+      <module name="hiusb-sdk.hiusb-device.main" target="11" />
+      <module name="hiusb-sdk.hiusb-device.test" target="11" />
+      <module name="hiusb-sdk.hiusb-host.main" target="11" />
+      <module name="hiusb-sdk.hiusb-host.test" target="11" />
+      <module name="hiusb-sdk.hiusb-rpc.main" target="11" />
+      <module name="hiusb-sdk.hiusb-rpc.test" target="11" />
+      <module name="hiusb-sdk.hiusb-serialization.main" target="11" />
+      <module name="hiusb-sdk.hiusb-serialization.test" target="11" />
+      <module name="hiusb-sdk.hiusb-transport.main" target="11" />
+      <module name="hiusb-sdk.hiusb-transport.test" target="11" />
+      <module name="hiusb-sdk.hiusb-transport.testFixtures" target="11" />
+      <module name="hiusb-sdk.samples.hiusb-sample-app.test" target="11" />
+    </bytecodeTargetLevel>
+  </component>
+</project>

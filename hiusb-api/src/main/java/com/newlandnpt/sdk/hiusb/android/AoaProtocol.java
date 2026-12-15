@@ -1,0 +1,37 @@
+package com.newlandnpt.sdk.hiusb.android;
+
+final class AoaProtocol {
+
+    static final int REQUEST_GET_PROTOCOL = 51;
+    static final int REQUEST_SEND_STRING = 52;
+    static final int REQUEST_START = 53;
+
+    static final int STRING_MANUFACTURER = 0;
+    static final int STRING_MODEL = 1;
+    static final int STRING_DESCRIPTION = 2;
+    static final int STRING_VERSION = 3;
+    static final int STRING_URI = 4;
+    static final int STRING_SERIAL = 5;
+
+    static final int TYPE_VENDOR = 0x40;
+    static final int TYPE_RECIPIENT_DEVICE = 0x00;
+    static final int DIRECTION_OUT = TYPE_VENDOR | TYPE_RECIPIENT_DEVICE;
+    static final int DIRECTION_IN = 0xC0 | TYPE_RECIPIENT_DEVICE;
+
+    static final String MANUFACTURER = "Newland";
+    static final String MODEL = "HiUsb";
+    static final String DESCRIPTION = "HiUsb SDK Accessory";
+    static final String VERSION = "2.1.1";
+    static final String URI = "https://www.newlandnpt.com/hiusb";
+    static final String SERIAL = "hiusb-2.1.1";
+
+    static final int GOOGLE_VID = 0x18D1;
+    static final int ACCESSORY_PID = 0x2D00;
+    static final int ACCESSORY_PID_WITH_AUDIO = 0x2D01;
+
+    static final long ACCESSORY_ATTACH_TIMEOUT_MILLIS = 15_000L;
+    static final int TRANSFER_TIMEOUT_MILLIS = 0;
+
+    private AoaProtocol() {
+    }
+}

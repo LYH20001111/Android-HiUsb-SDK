@@ -1,0 +1,80 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:2:1-25:12
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:2:1-25:12
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:2:1-25:12
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:2:1-25:12
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:2:1-22:12
+	package
+		INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+	android:versionName
+		INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+	android:versionCode
+		INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:2:11-69
+uses-feature#android.hardware.usb.host
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:4:5-6:36
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:7:5-9:36
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:7:5-9:36
+	android:required
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:6:9-33
+	android:name
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:5:9-49
+application
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:8:5-23:19
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:8:5-23:19
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:14:5-20:19
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:14:5-20:19
+	android:extractNativeLibs
+		INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+	android:label
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:10:9-41
+	android:allowBackup
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:9:9-36
+	android:theme
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:11:9-60
+activity#com.example.hiusb.demo.host.HiUsbHostDemoActivity
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:13:9-21:20
+	android:label
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:16:13-45
+	android:exported
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:15:13-36
+	android:name
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:14:13-50
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:17:13-20:29
+action#android.intent.action.MAIN
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:18:17-69
+	android:name
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:18:25-66
+category#android.intent.category.LAUNCHER
+ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:19:17-77
+	android:name
+		ADDED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml:19:27-74
+uses-sdk
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:5:5-44
+MERGED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:5:5-44
+	android:targetSdkVersion
+		INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\AndroidManifest.xml
+uses-feature#android.hardware.usb.accessory
+ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:10:5-12:36
+	android:required
+		ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:12:9-33
+	android:name
+		ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:11:9-54
+provider#com.newlandnpt.sdk.hiusb.android.HiUsbInitializerProvider
+ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:15:9-19:40
+	android:authorities
+		ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:17:13-69
+	android:exported
+		ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:18:13-37
+	android:initOrder
+		ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:19:13-37
+	android:name
+		ADDED from [hiusb-2.1.1.aar] C:\Users\Administrator\.gradle\caches\9.6.0\transforms\067f1c884bf8fa8d4678f77c5378b025\transformed\hiusb-2.1.1\AndroidManifest.xml:16:13-85

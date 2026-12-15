@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:22:12.610Z" hostname="DESKTOP-QH50E51" time="0.023">
+  <properties/>
+  <testcase name="defaultsErrorCodeFromStatus" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.012"/>
+  <testcase name="roundTripsResponseWithError" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.003"/>
+  <testcase name="ignoresUnknownFields" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.0"/>
+  <testcase name="parsesNestedRegistryPayload" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.001"/>
+  <testcase name="roundTripsRequest" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.001"/>
+  <testcase name="rejectsUnknownMessageType" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.0"/>
+  <testcase name="keepsIntegralNumbersIntegral" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.0"/>
+  <testcase name="rejectsMalformedJson" classname="com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodecTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

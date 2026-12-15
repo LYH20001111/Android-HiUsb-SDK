@@ -1,0 +1,128 @@
+plugins {
+    id 'com.android.library'
+    id 'maven-publish'
+}
+
+android {
+    namespace 'com.newlandnpt.sdk.hiusb.api'
+    compileSdk rootProject.ext.compileSdk as int
+
+    defaultConfig {
+        minSdk rootProject.ext.minSdk as int
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    api libs.moshi
+    api libs.okio
+
+    testImplementation libs.junit
+}
+
+def releaseAar = layout.buildDirectory.file('outputs/aar/hiusb-api-release.aar')
+
+def bundleHiusbAarTask = tasks.register('bundleHiusbAar') {
+    dependsOn 'bundleReleaseAar'
+    outputs.file(layout.buildDirectory.file("outputs/sdk/hiusb-${project.version}.aar"))
+    outputs.upToDateWhen { false }
+    doLast {
+        File source = releaseAar.get().asFile
+        File target = layout.buildDirectory.dir('outputs/sdk').get()
+                .file("hiusb-${project.version}.aar").asFile
+        target.parentFile.mkdirs()
+        target.bytes = source.bytes
+        println "bundled aar: ${target} (${target.length()} bytes)"
+    }
+}
+
+tasks.register('verifyBundledAar') {
+    dependsOn bundleHiusbAar
+    doLast {
+        File aar = layout.buildDirectory.dir('outputs/sdk').get()
+                .file("hiusb-${project.version}.aar").asFile
+        def zipFile = new java.util.zip.ZipFile(aar)
+        try {
+            def names = zipFile.entries().collect { it.name }
+            ['classes.jar', 'AndroidManifest.xml', 'R.txt', 'proguard.txt'].each { required ->
+                if (!names.contains(required)) {
+                    throw new GradleException("bundled aar is missing ${required}")
+                }
+            }
+            File classesJar = File.createTempFile('hiusb-classes', '.jar')
+            classesJar.deleteOnExit()
+            zipFile.getInputStream(zipFile.getEntry('classes.jar')).withStream { input ->
+                classesJar.withOutputStream { output -> output << input }
+            }
+            def classJar = new java.util.zip.ZipFile(classesJar)
+            try {
+                def classNames = classJar.entries().collect { it.name }
+                [
+                        'com/newlandnpt/sdk/hiusb/android/HiUsbClient.class',
+                        'com/newlandnpt/sdk/hiusb/android/HiUsbRuntime.class',
+                        'com/newlandnpt/sdk/hiusb/api/service/HiUsbServices.class',
+                        'com/newlandnpt/sdk/hiusb/api/annotation/HiUsbApp.class',
+                        'com/newlandnpt/sdk/hiusb/rpc/Envelope.class',
+                        'com/newlandnpt/sdk/hiusb/serialization/HiUsbModule.class',
+                        'com/newlandnpt/sdk/hiusb/transport/FrameReader.class',
+                        'com/newlandnpt/sdk/hiusb/host/HiUsbHostCore.class',
+                        'com/newlandnpt/sdk/hiusb/device/HiUsbDeviceRuntime.class',
+                        'com/newlandnpt/sdk/hiusb/api/service/HiUsbPaymentService.class'
+                ].each { required ->
+                    if (!classNames.contains(required)) {
+                        throw new GradleException("bundled aar classes.jar is missing ${required}")
+                    }
+                }
+            } finally {
+                classJar.close()
+            }
+            println "bundled aar: ${aar} (${aar.length()} bytes)"
+            println names.sort().join('\n')
+        } finally {
+            zipFile.close()
+        }
+    }
+}
+
+publishing {
+    publications {
+        release(MavenPublication) {
+            groupId = rootProject.ext.sdkGroup
+            artifactId = rootProject.ext.sdkArtifact
+            version = rootProject.ext.sdkVersion
+            artifact(bundleHiusbAarTask)
+            pom {
+                name = 'HiUsb SDK'
+                description = 'Android AOA USB RPC SDK for Host and Device roles.'
+                withXml {
+                    def dependenciesNode = asNode().appendNode('dependencies')
+                    [
+                            ['com.squareup.moshi', 'moshi', libs.versions.moshi.get()],
+                            ['com.squareup.okio', 'okio', libs.versions.okio.get()]
+                    ].each { coordinate ->
+                        def dependencyNode = dependenciesNode.appendNode('dependency')
+                        dependencyNode.appendNode('groupId', coordinate[0])
+                        dependencyNode.appendNode('artifactId', coordinate[1])
+                        dependencyNode.appendNode('version', coordinate[2])
+                        dependencyNode.appendNode('scope', 'compile')
+                    }
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'local'
+            url = layout.buildDirectory.dir('repo')
+        }
+    }
+}

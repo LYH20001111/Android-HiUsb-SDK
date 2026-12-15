@@ -1,0 +1,7 @@
+com.example.hiusb.demo.host.hiusb-demo-host-pngs-0 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\build\generated\res\pngs\debug
+com.example.hiusb.demo.host.hiusb-demo-host-updated_navigation_xml-1 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\build\generated\updated_navigation_xml\debug
+com.example.hiusb.demo.host.hiusb-demo-host-packageDebugResources-2 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+com.example.hiusb.demo.host.hiusb-demo-host-packageDebugResources-3 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+com.example.hiusb.demo.host.hiusb-demo-host-debug-4 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\build\intermediates\merged_res\debug\mergeDebugResources
+com.example.hiusb.demo.host.hiusb-demo-host-debug-5 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\debug\res
+com.example.hiusb.demo.host.hiusb-demo-host-main-6 D:\Newland_APP\HiUsbSdk\demos\hiusb-demo-host\src\main\res
