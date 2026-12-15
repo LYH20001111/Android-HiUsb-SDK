@@ -18,6 +18,6 @@ rootProject.name = 'hiusb-sdk'
 
 include ':hiusb-api'
 include ':hiusb-processor'
-include ':samples:hiusb-sample-app'
+include ':tests:hiusb-integration-tests'
 include ':demos:hiusb-demo-host'
 include ':demos:hiusb-demo-device'
