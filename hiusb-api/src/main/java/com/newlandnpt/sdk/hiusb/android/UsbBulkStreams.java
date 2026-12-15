@@ -38,12 +38,14 @@ final class UsbBulkStreams {
             if (offset != 0) {
                 target = new byte[length];
             }
-            int read = connection.bulkTransfer(endpoint, target, length, AoaProtocol.TRANSFER_TIMEOUT_MILLIS);
+            int read = connection.bulkTransfer(endpoint, target, length, AoaProtocol.BULK_READ_TIMEOUT_MILLIS);
             if (read < 0) {
-                throw new IOException("usb bulk transfer failed");
+                // 超时与错误在该 API 上无法区分，统一按"暂无数据"处理，由上层轮询；
+                // 真正的断连由 USB 拔出广播或心跳看门狗负责判定。
+                return 0;
             }
             if (read == 0) {
-                return -1;
+                return 0;
             }
             if (offset != 0) {
                 System.arraycopy(target, 0, buffer, offset, read);
@@ -78,7 +80,7 @@ final class UsbBulkStreams {
             while (written < length) {
                 int chunk = Math.min(length - written, endpoint.getMaxPacketSize() * 16);
                 int result = connection.bulkTransfer(endpoint, buffer, offset + written, chunk,
-                        AoaProtocol.TRANSFER_TIMEOUT_MILLIS);
+                        AoaProtocol.BULK_WRITE_TIMEOUT_MILLIS);
                 if (result <= 0) {
                     throw new IOException("usb bulk transfer failed");
                 }

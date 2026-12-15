@@ -1,7 +1,9 @@
 package com.example.pay;
 
+import com.newlandnpt.sdk.hiusb.api.annotation.HiUsbApp;
 import com.newlandnpt.sdk.hiusb.api.listener.HiUsbCallback;
 
+@HiUsbApp(id = "HiUsb", name = "HiUsb", version = "1.0.0")
 public class HiUsbQueryServiceImpl extends HiUsbQueryService implements AutoCloseable {
 
     private volatile boolean closed;

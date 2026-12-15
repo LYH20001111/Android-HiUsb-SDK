@@ -1,4 +1,4 @@
-#Mon Dec 14 17:25:42 CST 2026
+#Tue Dec 15 11:34:04 CST 2026
 base.0=D\:\\Newland_APP\\HiUsbSdk\\demos\\hiusb-demo-device\\build\\intermediates\\dex\\debug\\mergeExtDexDebug\\classes.dex
 base.1=D\:\\Newland_APP\\HiUsbSdk\\demos\\hiusb-demo-device\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
 base.2=D\:\\Newland_APP\\HiUsbSdk\\demos\\hiusb-demo-device\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\12\\classes.dex

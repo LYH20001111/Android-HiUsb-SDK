@@ -17,6 +17,6 @@ public final class HiUsbPaymentService_HiUsbProxy extends HiUsbPaymentService {
 
   @Override
   public void cardPayment(CardPaymentRequest request, HiUsbCallback<CardPaymentResponse> callback) {
-    invoker.invoke("HiUsb", "com.example.pay.HiUsbPaymentService", "cardPayment", request, CardPaymentResponse.class, callback);
+    invoker.invoke("com.example.pay.HiUsbPaymentService", "cardPayment", request, CardPaymentResponse.class, callback);
   }
 }

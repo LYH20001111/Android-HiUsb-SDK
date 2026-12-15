@@ -4,9 +4,11 @@ import com.newlandnpt.sdk.hiusb.api.listener.HiUsbCallback;
 import com.newlandnpt.sdk.hiusb.api.spi.HiUsbInvoker;
 import com.newlandnpt.sdk.hiusb.api.request.HiUsbRequest;
 import com.newlandnpt.sdk.hiusb.api.response.HiUsbResponse;
+import com.newlandnpt.sdk.hiusb.api.model.HiUsbAppInfo;
 import com.newlandnpt.sdk.hiusb.api.model.HiUsbServiceInfo;
 import com.newlandnpt.sdk.hiusb.api.service.HiUsbServices;
-import com.newlandnpt.sdk.hiusb.serialization.HiUsbModule;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbAppRegistry;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbContract;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbModules;
 import com.newlandnpt.sdk.hiusb.serialization.MoshiPayloadCodec;
 import com.newlandnpt.sdk.hiusb.serialization.PayloadCodec;
@@ -27,21 +29,29 @@ import static org.junit.Assert.assertTrue;
 
 public class GeneratedModuleTest {
 
-    private final HiUsbModule module = HiUsbModules.load();
+    private static final String APP_ID = "HiUsb";
+
+    private final HiUsbContract contract = HiUsbModules.contract();
+
+    private final HiUsbAppRegistry registry = HiUsbModules.appRegistry();
 
     @Test
     public void exposesAppMetadata() {
-        assertEquals("HiUsb", module.appId());
-        assertEquals("HiUsb", module.appName());
-        assertEquals("1.0.0", module.appVersion());
-        assertNotNull(module.appFingerprint());
-        assertEquals(64, module.appFingerprint().length());
+        List<HiUsbAppInfo> apps = registry.apps();
+        assertEquals(1, apps.size());
+        HiUsbAppInfo app = apps.get(0);
+        assertEquals(APP_ID, app.appId());
+        assertEquals("HiUsb", app.appName());
+        assertEquals("1.0.0", app.appVersion());
+        assertNotNull(app.fingerprint());
+        assertEquals(64, app.fingerprint().length());
     }
 
     @Test
     public void exposesAllServices() {
+        HiUsbAppInfo app = registry.apps().get(0);
         List<String> serviceIds = new ArrayList<>();
-        for (HiUsbServiceInfo info : module.services()) {
+        for (HiUsbServiceInfo info : app.services()) {
             serviceIds.add(info.serviceId());
             assertEquals(64, info.fingerprint().length());
         }
@@ -51,10 +61,29 @@ public class GeneratedModuleTest {
     }
 
     @Test
-    public void factoryAndRegistryAreStable() {
-        HiUsbModule second = HiUsbModules.load();
-        assertEquals(module.appFingerprint(), second.appFingerprint());
-        assertEquals(module.services().get(0).fingerprint(), second.services().get(0).fingerprint());
+    public void contractCoversDeclaredServices() {
+        List<String> serviceIds = new ArrayList<>();
+        for (HiUsbServiceInfo info : contract.services()) {
+            serviceIds.add(info.serviceId());
+        }
+        assertTrue(serviceIds.contains(HiUsbPaymentService.class.getName()));
+        assertTrue(serviceIds.contains(HiUsbQueryService.class.getName()));
+    }
+
+    @Test
+    public void contractIsStable() {
+        HiUsbContract second = HiUsbModules.contract();
+        assertEquals(fingerprintOf(contract, HiUsbPaymentService.class.getName()),
+                fingerprintOf(second, HiUsbPaymentService.class.getName()));
+    }
+
+    private static String fingerprintOf(HiUsbContract contract, String serviceId) {
+        for (HiUsbServiceInfo info : contract.services()) {
+            if (serviceId.equals(info.serviceId())) {
+                return info.fingerprint();
+            }
+        }
+        return null;
     }
 
     @Test
@@ -62,14 +91,14 @@ public class GeneratedModuleTest {
         final List<String> captured = new ArrayList<>();
         HiUsbInvoker invoker = new HiUsbInvoker() {
             @Override
-            public void invoke(String appId, String serviceId, String methodId, HiUsbRequest request,
+            public void invoke(String serviceId, String methodId, HiUsbRequest request,
                                Class<? extends HiUsbResponse> responseType, HiUsbCallback<?> callback) {
-                captured.add(appId + "|" + serviceId + "|" + methodId + "|" + responseType.getSimpleName());
+                captured.add(serviceId + "|" + methodId + "|" + responseType.getSimpleName());
             }
         };
 
-        assertTrue(module.supportsProxy(HiUsbPaymentService.class));
-        HiUsbPaymentService service = module.createProxy(HiUsbPaymentService.class, invoker);
+        assertTrue(contract.supportsProxy(HiUsbPaymentService.class));
+        HiUsbPaymentService service = contract.createProxy(HiUsbPaymentService.class, invoker);
         assertNotNull(service);
 
         CardPaymentRequest request = new CardPaymentRequest();
@@ -77,9 +106,9 @@ public class GeneratedModuleTest {
         service.cardPayment(request, null);
 
         assertEquals(1, captured.size());
-        assertEquals("HiUsb|" + HiUsbPaymentService.class.getName() + "|cardPayment|CardPaymentResponse",
+        assertEquals(HiUsbPaymentService.class.getName() + "|cardPayment|CardPaymentResponse",
                 captured.get(0));
-        assertNull(module.createProxy(UnknownService.class, invoker));
+        assertNull(contract.createProxy(UnknownService.class, invoker));
     }
 
     abstract static class UnknownService extends HiUsbServices {
@@ -87,16 +116,17 @@ public class GeneratedModuleTest {
 
     @Test
     public void createsServiceInstances() {
-        HiUsbServices payment = module.createService(HiUsbPaymentService.class.getName());
-        HiUsbServices query = module.createService(HiUsbQueryService.class.getName());
+        HiUsbServices payment = registry.createService(APP_ID, HiUsbPaymentService.class.getName());
+        HiUsbServices query = registry.createService(APP_ID, HiUsbQueryService.class.getName());
         assertTrue(payment instanceof HiUsbPaymentServiceImpl);
         assertTrue(query instanceof HiUsbQueryServiceImpl);
-        assertNull(module.createService("unknown.Service"));
+        assertNull(registry.createService("unknown", HiUsbPaymentService.class.getName()));
+        assertNull(registry.createService(APP_ID, "unknown.Service"));
     }
 
     @Test
     public void dispatchesRequestThroughGeneratedCode() {
-        PayloadCodec codec = new MoshiPayloadCodec(module);
+        PayloadCodec codec = new MoshiPayloadCodec(contract);
         CardPaymentRequest request = new CardPaymentRequest();
         request.orderId = "O-42";
         request.amount = 10L;
@@ -115,8 +145,9 @@ public class GeneratedModuleTest {
                 result[0] = code;
             }
         };
-        HiUsbServices impl = module.createService(HiUsbPaymentService.class.getName());
-        boolean handled = module.dispatch(HiUsbPaymentService.class.getName(), "cardPayment", impl, codec, payload, callback);
+        HiUsbServices impl = registry.createService(APP_ID, HiUsbPaymentService.class.getName());
+        boolean handled = registry.dispatch(APP_ID, HiUsbPaymentService.class.getName(), "cardPayment",
+                impl, codec, payload, callback);
 
         assertTrue(handled);
         assertTrue(result[0] instanceof CardPaymentResponse);
@@ -125,17 +156,17 @@ public class GeneratedModuleTest {
 
     @Test
     public void rejectsUnknownMethod() {
-        PayloadCodec codec = new MoshiPayloadCodec(module);
-        HiUsbServices impl = module.createService(HiUsbPaymentService.class.getName());
-        boolean handled = module.dispatch(HiUsbPaymentService.class.getName(), "unknownMethod", impl, codec,
-                new LinkedHashMap<String, Object>(), null);
+        PayloadCodec codec = new MoshiPayloadCodec(contract);
+        HiUsbServices impl = registry.createService(APP_ID, HiUsbPaymentService.class.getName());
+        boolean handled = registry.dispatch(APP_ID, HiUsbPaymentService.class.getName(), "unknownMethod",
+                impl, codec, new LinkedHashMap<String, Object>(), null);
         assertTrue(!handled);
     }
 
     @Test
     public void registersGeneratedAdapters() throws Exception {
         Moshi.Builder builder = new Moshi.Builder();
-        module.registerAdapters(builder);
+        contract.registerAdapters(builder);
         Moshi configured = builder.build();
 
         com.newlandnpt.sdk.hiusb.generated.CardPaymentRequest_HiUsbJsonAdapter generated =

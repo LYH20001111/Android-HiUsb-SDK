@@ -15,7 +15,8 @@ import com.newlandnpt.sdk.hiusb.rpc.Protocol;
 import com.newlandnpt.sdk.hiusb.rpc.RegistryCodec;
 import com.newlandnpt.sdk.hiusb.rpc.RpcProtocolException;
 import com.newlandnpt.sdk.hiusb.rpc.RpcStatus;
-import com.newlandnpt.sdk.hiusb.serialization.HiUsbModule;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbAppRegistry;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbContract;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbSerializationException;
 import com.newlandnpt.sdk.hiusb.serialization.MoshiPayloadCodec;
 import com.newlandnpt.sdk.hiusb.serialization.PayloadCodec;
@@ -26,7 +27,10 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -37,21 +41,24 @@ public final class HiUsbDeviceRuntime {
 
     private static final String TAG = "HiUsbDevice";
 
-    private final HiUsbModule module;
+    private final HiUsbContract contract;
+    private final HiUsbAppRegistry registry;
     private final HiUsbConfig config;
     private final PayloadCodec payloadCodec;
     private final EnvelopeCodec envelopeCodec = new EnvelopeCodec();
     private final ThreadPoolExecutor businessExecutor;
+    private final ScheduledExecutorService timer;
     private final Object lock = new Object();
     private final List<HiUsbAppInfo> apps;
 
     private volatile boolean started;
     private volatile DeviceSession activeSession;
 
-    private HiUsbDeviceRuntime(HiUsbModule module, HiUsbConfig config) {
-        this.module = module;
+    private HiUsbDeviceRuntime(HiUsbContract contract, HiUsbAppRegistry registry, HiUsbConfig config) {
+        this.contract = contract;
+        this.registry = registry;
         this.config = config == null ? HiUsbConfig.defaults() : config;
-        this.payloadCodec = new MoshiPayloadCodec(module);
+        this.payloadCodec = new MoshiPayloadCodec(contract);
         this.businessExecutor = new ThreadPoolExecutor(
                 this.config.maxConcurrency(),
                 this.config.maxConcurrency(),
@@ -61,21 +68,25 @@ public final class HiUsbDeviceRuntime {
                 new DaemonThreadFactory("hiusb-device-biz"),
                 new ThreadPoolExecutor.AbortPolicy());
         this.businessExecutor.allowCoreThreadTimeOut(true);
-        this.apps = Collections.singletonList(new HiUsbAppInfo(
-                module.appId(), module.appName(), module.appVersion(),
-                module.appFingerprint(), module.services()));
+        this.timer = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("hiusb-device-timer"));
+        this.apps = Collections.unmodifiableList(new ArrayList<>(registry.apps()));
     }
 
-    public static HiUsbDeviceRuntime create(HiUsbModule module, HiUsbConfig config) {
-        if (module == null) {
-            throw new HiUsbException(HiUsbErrorCode.RUNTIME_NOT_INITIALIZED, "module == null");
+    public static HiUsbDeviceRuntime create(HiUsbContract contract,
+                                            HiUsbAppRegistry registry,
+                                            HiUsbConfig config) {
+        if (contract == null) {
+            throw new HiUsbException(HiUsbErrorCode.RUNTIME_NOT_INITIALIZED, "contract == null");
         }
-        return new HiUsbDeviceRuntime(module, config);
+        if (registry == null) {
+            throw new HiUsbException(HiUsbErrorCode.RUNTIME_NOT_INITIALIZED, "registry == null");
+        }
+        return new HiUsbDeviceRuntime(contract, registry, config);
     }
 
     public void start() {
         started = true;
-        HiUsbLog.i(TAG, "runtime started, app=" + module.appId());
+        HiUsbLog.i(TAG, "runtime started, apps=" + apps.size());
     }
 
     public void stop() {
@@ -89,6 +100,7 @@ public final class HiUsbDeviceRuntime {
             session.close(HiUsbErrorCode.SESSION_CLOSED, "runtime stopped");
         }
         businessExecutor.shutdownNow();
+        timer.shutdownNow();
     }
 
     public boolean isStarted() {
@@ -132,9 +144,10 @@ public final class HiUsbDeviceRuntime {
     private final class DeviceSession implements HiUsbTransport.Listener {
 
         private final HiUsbTransport transport;
-        private final Map<String, HiUsbServices> services = new LinkedHashMap<>();
+        private final Map<String, Map<String, HiUsbServices>> services = new LinkedHashMap<>();
         private final AtomicBoolean closed = new AtomicBoolean(false);
         private volatile String sessionId;
+        private volatile ScheduledFuture<?> heartbeat;
 
         DeviceSession(HiUsbTransport transport) {
             this.transport = transport;
@@ -146,15 +159,19 @@ public final class HiUsbDeviceRuntime {
         }
 
         private void createServices() {
-            for (HiUsbServiceInfo info : module.services()) {
-                try {
-                    HiUsbServices service = module.createService(info.serviceId());
-                    if (service != null) {
-                        services.put(info.serviceId(), service);
+            for (HiUsbAppInfo app : apps) {
+                Map<String, HiUsbServices> appServices = new LinkedHashMap<>();
+                for (HiUsbServiceInfo info : app.services()) {
+                    try {
+                        HiUsbServices service = registry.createService(app.appId(), info.serviceId());
+                        if (service != null) {
+                            appServices.put(info.serviceId(), service);
+                        }
+                    } catch (RuntimeException e) {
+                        HiUsbLog.e(TAG, "failed to create service " + app.appId() + "/" + info.serviceId(), e);
                     }
-                } catch (RuntimeException e) {
-                    HiUsbLog.e(TAG, "failed to create service " + info.serviceId(), e);
                 }
+                services.put(app.appId(), appServices);
             }
         }
 
@@ -221,13 +238,42 @@ public final class HiUsbDeviceRuntime {
                     .requestId(envelope.requestId())
                     .payloadOf(Protocol.ROLE, Protocol.ROLE_DEVICE,
                             Protocol.FIELD_PROTOCOL_VERSION, Protocol.VERSION,
+                            Protocol.FIELD_HEARTBEAT_INTERVAL, config.heartbeatIntervalMillis(),
                             "sdkVersion", Protocol.SDK_VERSION));
             send(new Envelope()
                     .type(MessageType.APP_REGISTRY)
                     .protocolVersion(Protocol.VERSION)
                     .sessionId(sessionId)
                     .payload(RegistryCodec.encode(apps)));
+            startHeartbeat();
             HiUsbLog.i(TAG, "session established: " + sessionId);
+        }
+
+        /** 定期发送心跳，主机侧据此判断设备端是否还存活（被强杀时不会有任何关闭通知） */
+        private void startHeartbeat() {
+            stopHeartbeat();
+            final long interval = config.heartbeatIntervalMillis();
+            final String boundSessionId = sessionId;
+            heartbeat = HiUsbDeviceRuntime.this.timer.scheduleWithFixedDelay(new Runnable() {
+                @Override
+                public void run() {
+                    if (closed.get() || !boundSessionId.equals(sessionId)) {
+                        return;
+                    }
+                    send(new Envelope()
+                            .type(MessageType.HEARTBEAT)
+                            .protocolVersion(Protocol.VERSION)
+                            .sessionId(boundSessionId));
+                }
+            }, interval, interval, TimeUnit.MILLISECONDS);
+        }
+
+        private void stopHeartbeat() {
+            ScheduledFuture<?> future = heartbeat;
+            if (future != null) {
+                future.cancel(false);
+                heartbeat = null;
+            }
         }
 
         private void handleRequest(final Envelope envelope) {
@@ -241,13 +287,16 @@ public final class HiUsbDeviceRuntime {
                         "handshake not completed");
                 return;
             }
-            if (!module.appId().equals(envelope.appId())) {
+            if (!moduleAppExists(envelope.appId())) {
                 sendError(requestId, RpcStatus.APP_NOT_FOUND, HiUsbErrorCode.APP_NOT_FOUND,
                         "app not found: " + envelope.appId());
                 return;
             }
+            final String appId = envelope.appId();
+            final Map<String, HiUsbServices> appServices = services.get(appId);
             final String serviceId = envelope.serviceId();
-            final HiUsbServices service = serviceId == null ? null : services.get(serviceId);
+            final HiUsbServices service = serviceId == null || appServices == null
+                    ? null : appServices.get(serviceId);
             if (service == null) {
                 sendError(requestId, RpcStatus.METHOD_NOT_FOUND, HiUsbErrorCode.SERVICE_NOT_FOUND,
                         "service not found: " + serviceId);
@@ -259,7 +308,7 @@ public final class HiUsbDeviceRuntime {
                 businessExecutor.execute(new Runnable() {
                     @Override
                     public void run() {
-                        dispatch(requestId, serviceId, methodId, service, payload);
+                        dispatch(appId, requestId, serviceId, methodId, service, payload);
                     }
                 });
             } catch (RejectedExecutionException e) {
@@ -268,11 +317,23 @@ public final class HiUsbDeviceRuntime {
             }
         }
 
-        private void dispatch(String requestId, String serviceId, String methodId,
+        private boolean moduleAppExists(String appId) {
+            if (appId == null) {
+                return false;
+            }
+            for (HiUsbAppInfo app : apps) {
+                if (appId.equals(app.appId())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void dispatch(String appId, String requestId, String serviceId, String methodId,
                               HiUsbServices service, Map<String, Object> payload) {
             DeviceCallback callback = new DeviceCallback(this, requestId);
             try {
-                boolean handled = module.dispatch(serviceId, methodId, service, payloadCodec, payload, callback);
+                boolean handled = registry.dispatch(appId, serviceId, methodId, service, payloadCodec, payload, callback);
                 if (!handled) {
                     sendError(requestId, RpcStatus.METHOD_NOT_FOUND, HiUsbErrorCode.RPC_METHOD_NOT_FOUND,
                             "method not found: " + serviceId + "#" + methodId);
@@ -349,6 +410,7 @@ public final class HiUsbDeviceRuntime {
             if (!closed.compareAndSet(false, true)) {
                 return;
             }
+            stopHeartbeat();
             sessionId = null;
             releaseServices();
             transport.close();
@@ -356,7 +418,11 @@ public final class HiUsbDeviceRuntime {
         }
 
         private void releaseServices() {
-            for (HiUsbServices service : new ArrayList<>(services.values())) {
+            List<HiUsbServices> all = new ArrayList<>();
+            for (Map<String, HiUsbServices> appServices : services.values()) {
+                all.addAll(appServices.values());
+            }
+            for (HiUsbServices service : all) {
                 if (service instanceof AutoCloseable) {
                     try {
                         ((AutoCloseable) service).close();

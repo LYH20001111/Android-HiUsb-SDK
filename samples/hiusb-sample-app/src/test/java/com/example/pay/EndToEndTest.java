@@ -13,7 +13,7 @@ import com.newlandnpt.sdk.hiusb.api.service.HiUsbServices;
 import com.newlandnpt.sdk.hiusb.device.HiUsbDeviceRuntime;
 import com.newlandnpt.sdk.hiusb.host.HiUsbHostCore;
 import com.newlandnpt.sdk.hiusb.host.HiUsbTransportProvider;
-import com.newlandnpt.sdk.hiusb.serialization.HiUsbModule;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbContract;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbModules;
 import com.newlandnpt.sdk.hiusb.transport.HiUsbTransport;
 import com.newlandnpt.sdk.hiusb.transport.fixture.MemoryTransport;
@@ -66,16 +66,16 @@ public class EndToEndTest {
     }
 
     private void start(HiUsbConfig config) {
-        start(config, HiUsbModules.load());
+        start(config, HiUsbModules.contract());
     }
 
-    private void start(HiUsbConfig config, HiUsbModule hostModule) {
-        device = HiUsbDeviceRuntime.create(HiUsbModules.load(), config);
+    private void start(HiUsbConfig config, HiUsbContract hostContract) {
+        device = HiUsbDeviceRuntime.create(HiUsbModules.contract(), HiUsbModules.appRegistry(), config);
         device.start();
         MemoryTransport[] pair = MemoryTransport.pair();
         final MemoryTransport hostSide = pair[0];
         device.attach(pair[1]);
-        host = HiUsbHostCore.create(hostModule, new HiUsbTransportProvider() {
+        host = HiUsbHostCore.create(hostContract, new HiUsbTransportProvider() {
             @Override
             public HiUsbTransport open() {
                 return hostSide;
@@ -136,7 +136,7 @@ public class EndToEndTest {
         assertEquals(1, host.deviceApps().size());
         assertEquals("HiUsb", host.deviceApps().get(0).appId());
 
-        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class);
+        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class, "HiUsb");
         Result<CardPaymentResponse> result = new Result<>();
         service.cardPayment(payment("A-1", 100L), result);
 
@@ -151,7 +151,7 @@ public class EndToEndTest {
     @Test
     public void reportsBusinessErrorFromDevice() throws Exception {
         start(fastConfig());
-        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class);
+        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class, "HiUsb");
         Result<CardPaymentResponse> result = new Result<>();
         service.cardPayment(payment(null, 100L), result);
 
@@ -163,7 +163,7 @@ public class EndToEndTest {
     @Test
     public void convertsBusinessExceptionToInternalError() throws Exception {
         start(fastConfig());
-        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class);
+        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class, "HiUsb");
         Result<CardPaymentResponse> result = new Result<>();
         service.cardPayment(payment("boom", 100L), result);
 
@@ -174,7 +174,7 @@ public class EndToEndTest {
     @Test
     public void timesOutSingleRequestWithoutAffectingOthers() throws Exception {
         start(fastConfig());
-        HiUsbQueryService service = host.getService(HiUsbQueryService.class);
+        HiUsbQueryService service = host.getService(HiUsbQueryService.class, "HiUsb");
 
         Result<QueryResponse> slow = new Result<>();
         service.slowQuery(query("slow", 1500L), slow);
@@ -196,7 +196,7 @@ public class EndToEndTest {
                 .maxConcurrency(4)
                 .build();
         start(busyConfig);
-        HiUsbQueryService service = host.getService(HiUsbQueryService.class);
+        HiUsbQueryService service = host.getService(HiUsbQueryService.class, "HiUsb");
 
         List<Result<QueryResponse>> concurrent = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
@@ -220,7 +220,7 @@ public class EndToEndTest {
     @Test
     public void deliversCallbackOnlyOnceWhenResponseArrivesLate() throws Exception {
         start(fastConfig());
-        HiUsbQueryService service = host.getService(HiUsbQueryService.class);
+        HiUsbQueryService service = host.getService(HiUsbQueryService.class, "HiUsb");
 
         Result<QueryResponse> result = new Result<>();
         service.slowQuery(query("late", 700L), result);
@@ -234,7 +234,7 @@ public class EndToEndTest {
     @Test
     public void failsPendingRequestsWhenDisconnected() throws Exception {
         start(fastConfig());
-        HiUsbQueryService service = host.getService(HiUsbQueryService.class);
+        HiUsbQueryService service = host.getService(HiUsbQueryService.class, "HiUsb");
 
         Result<QueryResponse> result = new Result<>();
         service.slowQuery(query("disconnect", 900L), result);
@@ -249,7 +249,7 @@ public class EndToEndTest {
     @Test
     public void invalidatesProxyAfterDisconnect() throws Exception {
         start(fastConfig());
-        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class);
+        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class, "HiUsb");
         host.disconnect();
 
         Result<CardPaymentResponse> result = new Result<>();
@@ -260,10 +260,10 @@ public class EndToEndTest {
 
     @Test
     public void rejectsServiceWhenFingerprintMismatch() {
-        HiUsbModule genuine = HiUsbModules.load();
-        start(fastConfig(), new TamperedModule(genuine));
+        HiUsbContract genuine = HiUsbModules.contract();
+        start(fastConfig(), new TamperedContract(genuine));
         try {
-            host.getService(HiUsbPaymentService.class);
+            host.getService(HiUsbPaymentService.class, "HiUsb");
             fail("expected fingerprint mismatch");
         } catch (HiUsbException expected) {
             assertEquals(HiUsbErrorCode.API_FINGERPRINT_MISMATCH, expected.code());
@@ -298,32 +298,12 @@ public class EndToEndTest {
         }
     }
 
-    private static final class TamperedModule implements HiUsbModule {
+    private static final class TamperedContract implements HiUsbContract {
 
-        private final HiUsbModule delegate;
+        private final HiUsbContract delegate;
 
-        TamperedModule(HiUsbModule delegate) {
+        TamperedContract(HiUsbContract delegate) {
             this.delegate = delegate;
-        }
-
-        @Override
-        public String appId() {
-            return delegate.appId();
-        }
-
-        @Override
-        public String appName() {
-            return delegate.appName();
-        }
-
-        @Override
-        public String appVersion() {
-            return delegate.appVersion();
-        }
-
-        @Override
-        public String appFingerprint() {
-            return delegate.appFingerprint();
         }
 
         @Override
@@ -344,18 +324,6 @@ public class EndToEndTest {
         @Override
         public <T extends HiUsbServices> T createProxy(Class<T> serviceType, HiUsbInvoker invoker) {
             return delegate.createProxy(serviceType, invoker);
-        }
-
-        @Override
-        public HiUsbServices createService(String serviceId) {
-            return delegate.createService(serviceId);
-        }
-
-        @Override
-        public boolean dispatch(String serviceId, String methodId, HiUsbServices target,
-                                com.newlandnpt.sdk.hiusb.serialization.PayloadCodec codec,
-                                java.util.Map<String, Object> payload, HiUsbCallback<?> callback) {
-            return delegate.dispatch(serviceId, methodId, target, codec, payload, callback);
         }
 
         @Override

@@ -73,10 +73,9 @@ final class Fingerprints {
         return builder.append(']').toString();
     }
 
-    static String describeService(String appId, String serviceId, List<MethodDescriptor> methods) {
+    static String describeService(String serviceId, List<MethodDescriptor> methods) {
         StringBuilder builder = new StringBuilder();
-        builder.append("{\"app\":\"").append(appId)
-                .append("\",\"service\":\"").append(serviceId)
+        builder.append("{\"service\":\"").append(serviceId)
                 .append("\",\"methods\":[");
         List<MethodDescriptor> sorted = MethodDescriptor.sortedCopy(methods);
         for (int i = 0; i < sorted.size(); i++) {
@@ -92,9 +91,9 @@ final class Fingerprints {
         return builder.append("]}").toString();
     }
 
-    static String describeApp(String appId, List<ServiceDescriptor> services) {
+    static String describeApp(List<ServiceDescriptor> services) {
         StringBuilder builder = new StringBuilder();
-        builder.append("{\"app\":\"").append(appId).append("\",\"services\":[");
+        builder.append("{\"services\":[");
         List<ServiceDescriptor> sorted = ServiceDescriptor.sortedCopy(services);
         for (int i = 0; i < sorted.size(); i++) {
             if (i > 0) {

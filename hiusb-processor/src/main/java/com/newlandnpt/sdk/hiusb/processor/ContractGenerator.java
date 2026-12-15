@@ -1,0 +1,140 @@
+package com.newlandnpt.sdk.hiusb.processor;
+
+import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
+import com.squareup.javapoet.FieldSpec;
+import com.squareup.javapoet.JavaFile;
+import com.squareup.javapoet.MethodSpec;
+import com.squareup.javapoet.ParameterizedTypeName;
+import com.squareup.javapoet.TypeName;
+import com.squareup.javapoet.TypeSpec;
+import com.squareup.javapoet.TypeVariableName;
+import com.squareup.javapoet.WildcardTypeName;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import javax.lang.model.element.Modifier;
+
+/**
+ * 生成业务 API 契约：Service 元数据、Proxy 工厂、Adapter 注册。
+ * <p>
+ * 契约不包含任何 appId，因此 Host 端可以在运行期调用设备上的任意应用。
+ */
+final class ContractGenerator {
+
+    private static final ClassName CONTRACT =
+            ClassName.get("com.newlandnpt.sdk.hiusb.serialization", "HiUsbContract");
+    private static final ClassName SERVICES_TYPE =
+            ClassName.get("com.newlandnpt.sdk.hiusb.api.service", "HiUsbServices");
+    private static final ClassName SERVICE_INFO =
+            ClassName.get("com.newlandnpt.sdk.hiusb.api.model", "HiUsbServiceInfo");
+    private static final ClassName INVOKER =
+            ClassName.get("com.newlandnpt.sdk.hiusb.api.spi", "HiUsbInvoker");
+    private static final ClassName MOSHI = ClassName.get("com.squareup.moshi", "Moshi");
+
+    private ContractGenerator() {
+    }
+
+    static JavaFile generate(String packageName,
+                             String className,
+                             List<ServiceDescriptor> services,
+                             List<TypeModel> models) {
+        TypeVariableName typeVariable = TypeVariableName.get("T", SERVICES_TYPE);
+
+        TypeSpec.Builder builder = TypeSpec.classBuilder(className)
+                .addModifiers(Modifier.PUBLIC, Modifier.FINAL)
+                .addSuperinterface(CONTRACT)
+                .addField(FieldSpec.builder(
+                                ParameterizedTypeName.get(ClassName.get(List.class), SERVICE_INFO),
+                                "SERVICES", Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)
+                        .initializer("$L", servicesInitializer(services))
+                        .build());
+
+        builder.addMethod(MethodSpec.methodBuilder("services")
+                .addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC)
+                .returns(ParameterizedTypeName.get(ClassName.get(List.class), SERVICE_INFO))
+                .addStatement("return SERVICES")
+                .build());
+
+        MethodSpec.Builder supportsProxy = MethodSpec.methodBuilder("supportsProxy")
+                .addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC)
+                .returns(TypeName.BOOLEAN)
+                .addParameter(ParameterizedTypeName.get(ClassName.get(Class.class),
+                        WildcardTypeName.subtypeOf(SERVICES_TYPE)), "serviceType");
+        for (ServiceDescriptor service : ServiceDescriptor.sortedCopy(services)) {
+            supportsProxy.addStatement("if (serviceType == $T.class) return true",
+                    ClassName.get(service.serviceType));
+        }
+        supportsProxy.addStatement("return false");
+        builder.addMethod(supportsProxy.build());
+
+        MethodSpec.Builder createProxy = MethodSpec.methodBuilder("createProxy")
+                .addAnnotation(Override.class)
+                .addAnnotation(AnnotationSpecHolder.suppressUnchecked())
+                .addModifiers(Modifier.PUBLIC)
+                .addTypeVariable(typeVariable)
+                .returns(typeVariable)
+                .addParameter(ParameterizedTypeName.get(ClassName.get(Class.class), typeVariable), "serviceType")
+                .addParameter(INVOKER, "invoker");
+        for (ServiceDescriptor service : ServiceDescriptor.sortedCopy(services)) {
+            createProxy.beginControlFlow("if (serviceType == $T.class)", ClassName.get(service.serviceType))
+                    .addStatement("return (T) new $T(invoker)",
+                            ClassName.get(Generated.PACKAGE, ProxyGenerator.proxyClassName(service)))
+                    .endControlFlow();
+        }
+        createProxy.addStatement("return null");
+        builder.addMethod(createProxy.build());
+
+        MethodSpec.Builder registerAdapters = MethodSpec.methodBuilder("registerAdapters")
+                .addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC)
+                .returns(TypeName.VOID)
+                .addParameter(MOSHI.nestedClass("Builder"), "builder");
+        for (TypeModel model : models) {
+            registerAdapters.addStatement("builder.add($T.FACTORY)",
+                    ClassName.get(Generated.PACKAGE, AdapterGenerator.adapterClassName(model)));
+        }
+        builder.addMethod(registerAdapters.build());
+
+        return JavaFile.builder(packageName, builder.build())
+                .addFileComment("Generated by HiUsb SDK. Do not modify.")
+                .skipJavaLangImports(true)
+                .build();
+    }
+
+    private static CodeBlock servicesInitializer(List<ServiceDescriptor> services) {
+        CodeBlock.Builder args = CodeBlock.builder();
+        List<ServiceDescriptor> sorted = ServiceDescriptor.sortedCopy(services);
+        for (int i = 0; i < sorted.size(); i++) {
+            ServiceDescriptor service = sorted.get(i);
+            if (i > 0) {
+                args.add(", ");
+            }
+            args.add("new $T($S, $S, $S, $L)", SERVICE_INFO, service.serviceId, service.serviceId,
+                    service.fingerprint, methodsInitializer(service.methods));
+        }
+        return CodeBlock.of("$T.unmodifiableList($T.<$T>asList($L))",
+                ClassName.get(Collections.class), ClassName.get(Arrays.class), SERVICE_INFO, args.build());
+    }
+
+    static CodeBlock methodsInitializer(List<MethodDescriptor> methods) {
+        List<String> ids = new ArrayList<>();
+        for (MethodDescriptor method : MethodDescriptor.sortedCopy(methods)) {
+            ids.add(method.methodId);
+        }
+        CodeBlock.Builder builder = CodeBlock.builder()
+                .add("$T.<$T>asList(", ClassName.get(Arrays.class), ClassName.get(String.class));
+        for (int i = 0; i < ids.size(); i++) {
+            if (i > 0) {
+                builder.add(", ");
+            }
+            builder.add("$S", ids.get(i));
+        }
+        return builder.add(")").build();
+    }
+}

@@ -66,7 +66,9 @@ public class HiUsbDeviceDemoActivity extends Activity {
         StringBuilder builder = new StringBuilder();
         builder.append("程序B（USB 从机 / Accessory 端）\n\n");
         builder.append("Runtime 已启动: ").append(runtime.isStarted()).append('\n');
-        builder.append("提供 App: HiUsbDemo\n");
+        builder.append("提供 App:\n");
+        builder.append("  - HiUsbDemo_01: HiUsbPaymentService / HiUsbQueryService\n");
+        builder.append("  - HiUsbDemo_02: HiUsbQueryService\n");
         builder.append("提供 Service:\n");
         builder.append("  - com.newlandnpt.sdk.hiusb.api.service.HiUsbPaymentService#cardPayment\n");
         builder.append("  - com.newlandnpt.sdk.hiusb.api.service.HiUsbQueryService#query / #slowQuery\n\n");

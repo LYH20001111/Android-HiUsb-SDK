@@ -17,11 +17,11 @@ public final class HiUsbQueryService_HiUsbProxy extends HiUsbQueryService {
 
   @Override
   public void query(QueryRequest request, HiUsbCallback<QueryResponse> callback) {
-    invoker.invoke("HiUsb", "com.example.pay.HiUsbQueryService", "query", request, QueryResponse.class, callback);
+    invoker.invoke("com.example.pay.HiUsbQueryService", "query", request, QueryResponse.class, callback);
   }
 
   @Override
   public void slowQuery(QueryRequest request, HiUsbCallback<QueryResponse> callback) {
-    invoker.invoke("HiUsb", "com.example.pay.HiUsbQueryService", "slowQuery", request, QueryResponse.class, callback);
+    invoker.invoke("com.example.pay.HiUsbQueryService", "slowQuery", request, QueryResponse.class, callback);
   }
 }

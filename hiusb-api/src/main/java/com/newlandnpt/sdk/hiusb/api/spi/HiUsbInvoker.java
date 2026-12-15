@@ -6,8 +6,7 @@ import com.newlandnpt.sdk.hiusb.api.response.HiUsbResponse;
 
 public interface HiUsbInvoker {
 
-    void invoke(String appId,
-                String serviceId,
+    void invoke(String serviceId,
                 String methodId,
                 HiUsbRequest request,
                 Class<? extends HiUsbResponse> responseType,

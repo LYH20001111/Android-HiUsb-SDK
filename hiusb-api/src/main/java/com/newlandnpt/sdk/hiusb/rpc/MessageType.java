@@ -5,7 +5,8 @@ public enum MessageType {
     APP_REGISTRY,
     REQUEST,
     RESPONSE,
-    EVENT;
+    EVENT,
+    HEARTBEAT;
 
     public static MessageType fromWireName(String name) {
         if (name == null) {

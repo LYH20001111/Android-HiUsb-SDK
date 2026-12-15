@@ -21,8 +21,8 @@ android {
 }
 
 dependencies {
-    implementation files('libs/hiusb-2.1.1.aar')
-    annotationProcessor files('libs/hiusb-processor-2.1.1.jar')
+    implementation files('libs/hiusb-2.2.0.aar')
+    annotationProcessor files('libs/hiusb-processor-2.2.0.jar')
 
     implementation libs.moshi
     implementation libs.okio

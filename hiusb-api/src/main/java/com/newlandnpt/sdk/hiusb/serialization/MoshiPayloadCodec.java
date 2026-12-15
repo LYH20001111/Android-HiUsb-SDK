@@ -9,12 +9,12 @@ public final class MoshiPayloadCodec implements PayloadCodec {
 
     private final Moshi moshi;
 
-    public MoshiPayloadCodec(HiUsbModule... modules) {
+    public MoshiPayloadCodec(HiUsbAdapterProvider... providers) {
         Moshi.Builder builder = new Moshi.Builder();
-        if (modules != null) {
-            for (HiUsbModule module : modules) {
-                if (module != null) {
-                    module.registerAdapters(builder);
+        if (providers != null) {
+            for (HiUsbAdapterProvider provider : providers) {
+                if (provider != null) {
+                    provider.registerAdapters(builder);
                 }
             }
         }

@@ -1,27 +1,28 @@
 package com.example.hiusb.demo.device;
 
-import android.widget.Toast;
-
+import com.newlandnpt.sdk.hiusb.api.annotation.HiUsbApp;
 import com.newlandnpt.sdk.hiusb.api.listener.HiUsbCallback;
-import com.newlandnpt.sdk.hiusb.api.service.HiUsbQueryService;
 import com.newlandnpt.sdk.hiusb.api.request.QueryRequest;
 import com.newlandnpt.sdk.hiusb.api.response.QueryResponse;
+import com.newlandnpt.sdk.hiusb.api.service.HiUsbQueryService;
 
+@HiUsbApp(id = "HiUsbDemo_01", name = "支付应用 01", services = {HiUsbQueryService.class})
 public class HiUsbQueryServiceImpl extends HiUsbQueryService implements AutoCloseable {
 
     private volatile boolean closed;
 
     @Override
     public void query(QueryRequest request, HiUsbCallback<QueryResponse> callback) {
-        respond(request, callback, false);
+        respond("01", request, callback, false);
     }
 
     @Override
     public void slowQuery(QueryRequest request, HiUsbCallback<QueryResponse> callback) {
-        respond(request, callback, true);
+        respond("01", request, callback, true);
     }
 
-    private void respond(QueryRequest request, HiUsbCallback<QueryResponse> callback, boolean sleep) {
+    private void respond(String prefix, QueryRequest request,
+                         HiUsbCallback<QueryResponse> callback, boolean sleep) {
         if (closed) {
             callback.onError(8010, "service is closed");
             return;
@@ -34,7 +35,7 @@ public class HiUsbQueryServiceImpl extends HiUsbQueryService implements AutoClos
             }
         }
         QueryResponse response = new QueryResponse();
-        response.value = request == null ? null : request.key;
+        response.value = prefix + ":" + (request == null ? null : request.key);
         response.handledAt = System.currentTimeMillis();
         response.threadName = Thread.currentThread().getName();
         callback.onSuccess(response);
@@ -45,4 +46,3 @@ public class HiUsbQueryServiceImpl extends HiUsbQueryService implements AutoClos
         closed = true;
     }
 }
-

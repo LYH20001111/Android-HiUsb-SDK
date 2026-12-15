@@ -20,9 +20,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
-import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
@@ -46,7 +44,12 @@ public final class HiUsbProcessor extends AbstractProcessor {
     private static final String REQUEST_TYPE = "com.newlandnpt.sdk.hiusb.api.request.HiUsbRequest";
     private static final String RESPONSE_TYPE = "com.newlandnpt.sdk.hiusb.api.response.HiUsbResponse";
     private static final String CALLBACK_TYPE = "com.newlandnpt.sdk.hiusb.api.listener.HiUsbCallback";
-    private static final String MODULE_INDEX = "META-INF/hiusb/modules.idx";
+
+    /**
+     * SDK 契约类是否已经在依赖（AAR 或 hiusb-api 模块）中提供。
+     */
+    private static final String PRECOMPILED_CONTRACT =
+            Generated.PACKAGE + "." + Generated.CONTRACT_CLASS;
 
     private Types types;
     private Elements elements;
@@ -84,155 +87,215 @@ public final class HiUsbProcessor extends AbstractProcessor {
             return false;
         }
         processed = true;
-        generate(appElements, methodElements, roundEnvironment.getRootElements());
+        generate(appElements, methodElements);
         return true;
     }
 
-    private void generate(Set<? extends Element> appElements,
-                          Set<? extends Element> methodElements,
-                          Set<? extends Element> rootElements) {
-        ModelScanner scanner = new ModelScanner(processingEnv);
+    private void generate(Set<? extends Element> appElements, Set<? extends Element> methodElements) {
+        ModelScanner contractScanner = new ModelScanner(processingEnv);
         boolean failed = false;
+        boolean contractPrecompiled = elements.getTypeElement(PRECOMPILED_CONTRACT) != null;
 
-        if (appElements.isEmpty()) {
-            error(null, "no @HiUsbApp declared in this compilation unit");
-            return;
-        }
-        if (appElements.size() > 1) {
-            for (Element element : appElements) {
-                error(element, "only one @HiUsbApp is allowed per APK");
-            }
-            return;
-        }
-        TypeElement appType = (TypeElement) appElements.iterator().next();
-        String appId = Annotations.stringValue(appType, APP_ANNOTATION, "id", "");
-        String appName = Annotations.stringValue(appType, APP_ANNOTATION, "name", "");
-        String appVersion = Annotations.stringValue(appType, APP_ANNOTATION, "version", "1.0.0");
-        String roleValue = Annotations.stringValue(appType, APP_ANNOTATION, "role", "DEVICE");
-        boolean hostMode = "HOST".equals(roleValue);
-        boolean appEnabled = Annotations.booleanValue(appType, APP_ANNOTATION, "enabled", true);
-
-        if (appId.isEmpty()) {
-            error(appType, "@HiUsbApp id must not be empty");
-            failed = true;
-        }
-        if (appName.isEmpty()) {
-            error(appType, "@HiUsbApp name must not be empty");
-            failed = true;
-        }
-        if (appType.getKind() != ElementKind.CLASS) {
-            error(appType, "@HiUsbApp must be declared on a class");
-            failed = true;
-        }
-        if (appType.getModifiers().contains(Modifier.ABSTRACT)) {
-            error(appType, "@HiUsbApp class must not be abstract");
-            failed = true;
-        }
-        if (!appType.getTypeParameters().isEmpty()) {
-            error(appType, "@HiUsbApp class must not be generic");
-            failed = true;
-        }
-        if (!hasPublicNoArgConstructor(appType)) {
-            error(appType, "@HiUsbApp class must provide a public no-arg constructor");
-            failed = true;
-        }
-
-        Map<TypeElement, List<ExecutableElement>> serviceMethods = collectServices(appType, methodElements);
-        List<ServiceDescriptor> services = new ArrayList<>();
-        boolean enabled = appEnabled && !failed;
-
-        for (Map.Entry<TypeElement, List<ExecutableElement>> entry : serviceMethods.entrySet()) {
+        List<ServiceDescriptor> contractServices = new ArrayList<>();
+        for (Map.Entry<TypeElement, List<ExecutableElement>> entry : groupByService(methodElements).entrySet()) {
             TypeElement serviceType = entry.getKey();
             if (!validateService(serviceType)) {
                 failed = true;
                 continue;
             }
             List<MethodDescriptor> methods = new ArrayList<>();
-            if (!collectMethods(serviceType, entry.getValue(), scanner, methods)) {
+            if (!collectMethods(serviceType, entry.getValue(), contractScanner, methods)) {
                 failed = true;
                 continue;
             }
             if (methods.isEmpty()) {
                 continue;
             }
-            TypeElement implementation = null;
-            if (!hostMode) {
-                implementation = findImplementation(serviceType, rootElements);
-                if (implementation == null) {
-                    error(serviceType, "no implementation found for " + serviceType.getQualifiedName());
+            String serviceId = serviceType.getQualifiedName().toString();
+            ServiceDescriptor descriptor = new ServiceDescriptor(serviceType, null, serviceId, methods);
+            descriptor.fingerprint = Fingerprints.sha256(Fingerprints.describeService(serviceId, methods));
+            contractServices.add(descriptor);
+        }
+        if (contractScanner.failed()) {
+            failed = true;
+        }
+
+        Map<String, AppAccumulator> appMap = new LinkedHashMap<>();
+        if (!appElements.isEmpty()) {
+            ModelScanner appScanner = new ModelScanner(processingEnv);
+            for (Element element : appElements) {
+                if (!(element instanceof TypeElement)) {
+                    error(element, "@HiUsbApp must be declared on a class");
                     failed = true;
                     continue;
                 }
+                TypeElement appType = (TypeElement) element;
+                if (!collectApp(appType, appMap, appScanner)) {
+                    failed = true;
+                }
             }
-            String serviceId = serviceType.getQualifiedName().toString();
-            ServiceDescriptor descriptor = new ServiceDescriptor(serviceType, implementation, serviceId, methods);
-            if (enabled) {
-                descriptor.fingerprint = Fingerprints.sha256(
-                        Fingerprints.describeService(appId, serviceId, methods));
+            if (appScanner.failed()) {
+                failed = true;
             }
-            services.add(descriptor);
         }
 
-        if (enabled && services.isEmpty()) {
-            error(appType, "no @HiUsbMethod found for app " + appId);
-            failed = true;
-        }
         if (failed) {
             return;
         }
 
-        List<ServiceDescriptor> effectiveServices = appEnabled ? services : new ArrayList<ServiceDescriptor>();
-        String appFingerprint = Fingerprints.sha256(Fingerprints.describeApp(appId, effectiveServices));
+        List<AppsGenerator.AppDescriptor> apps = new ArrayList<>();
+        for (AppAccumulator accumulator : appMap.values()) {
+            if (accumulator.services.isEmpty()) {
+                error(null, "app has no service: " + accumulator.appId);
+                return;
+            }
+            String fingerprint = Fingerprints.sha256(Fingerprints.describeApp(accumulator.services));
+            apps.add(new AppsGenerator.AppDescriptor(accumulator.appId, accumulator.appName,
+                    accumulator.appVersion, accumulator.services, fingerprint));
+        }
 
         try {
-            List<TypeModel> models = new ArrayList<>(scanner.models());
-            for (TypeModel model : models) {
-                AdapterGenerator.generate(ModuleGenerator.GENERATED_PACKAGE, model)
+            if (!contractServices.isEmpty()) {
+                List<TypeModel> models = new ArrayList<>(contractScanner.models());
+                for (TypeModel model : models) {
+                    AdapterGenerator.generate(Generated.PACKAGE, model).writeTo(filer);
+                }
+                for (ServiceDescriptor service : contractServices) {
+                    ProxyGenerator.generate(Generated.PACKAGE, service).writeTo(filer);
+                }
+                String contractClass = contractPrecompiled
+                        ? Generated.APP_CONTRACT_CLASS : Generated.CONTRACT_CLASS;
+                String index = contractPrecompiled
+                        ? Generated.APP_CONTRACT_INDEX : Generated.CONTRACT_INDEX;
+                ContractGenerator.generate(Generated.PACKAGE, contractClass, contractServices, models)
                         .writeTo(filer);
+                writeIndex(index, Generated.PACKAGE + "." + contractClass);
             }
-            for (ServiceDescriptor service : effectiveServices) {
-                ProxyGenerator.generate(ModuleGenerator.GENERATED_PACKAGE, appId, service)
-                        .writeTo(filer);
+            if (!apps.isEmpty()) {
+                AppsGenerator.generate(Generated.PACKAGE, Generated.APPS_CLASS, apps).writeTo(filer);
+                writeIndex(Generated.APPS_INDEX, Generated.PACKAGE + "." + Generated.APPS_CLASS);
             }
-            ModuleGenerator.AppDescriptor descriptor = new ModuleGenerator.AppDescriptor(
-                    appId, appName, appVersion, effectiveServices, appFingerprint, hostMode);
-            ModuleGenerator.generate(descriptor, models).writeTo(filer);
-            writeModuleIndex();
         } catch (IOException e) {
-            error(appType, "failed to generate HiUsb sources: " + e.getMessage());
+            error(null, "failed to generate HiUsb sources: " + e.getMessage());
+            return;
+        }
+        if (contractServices.isEmpty() && apps.isEmpty()) {
+            error(null, "no @HiUsbMethod found, nothing to generate");
         }
     }
 
-    private Map<TypeElement, List<ExecutableElement>> collectServices(TypeElement appType,
-                                                                     Set<? extends Element> methodElements) {
-        Map<TypeElement, List<ExecutableElement>> serviceMethods = new LinkedHashMap<>();
+    private boolean collectApp(TypeElement appType,
+                               Map<String, AppAccumulator> appMap,
+                               ModelScanner scanner) {
+        String appId = Annotations.stringValue(appType, APP_ANNOTATION, "id", "");
+        String appName = Annotations.stringValue(appType, APP_ANNOTATION, "name", "");
+        String appVersion = Annotations.stringValue(appType, APP_ANNOTATION, "version", "1.0.0");
+        boolean enabled = Annotations.booleanValue(appType, APP_ANNOTATION, "enabled", true);
+
+        boolean valid = true;
+        if (appId.isEmpty()) {
+            error(appType, "@HiUsbApp id must not be empty");
+            valid = false;
+        }
+        if (appName.isEmpty()) {
+            error(appType, "@HiUsbApp name must not be empty");
+            valid = false;
+        }
+        if (appType.getKind() != ElementKind.CLASS) {
+            error(appType, "@HiUsbApp must be declared on a class");
+            return false;
+        }
+        if (appType.getModifiers().contains(Modifier.ABSTRACT)) {
+            error(appType, "@HiUsbApp class must not be abstract");
+            return false;
+        }
+        if (!appType.getTypeParameters().isEmpty()) {
+            error(appType, "@HiUsbApp class must not be generic");
+            return false;
+        }
+        if (!hasPublicNoArgConstructor(appType)) {
+            error(appType, "@HiUsbApp class must provide a public no-arg constructor");
+            return false;
+        }
+        if (!valid) {
+            return false;
+        }
+        if (!enabled) {
+            return true;
+        }
+
+        List<TypeElement> serviceTypes = declaredServiceTypes(appType);
+        if (serviceTypes.isEmpty()) {
+            serviceTypes.addAll(deriveServices(appType));
+        }
+        if (serviceTypes.isEmpty()) {
+            error(appType, "@HiUsbApp class must implement a HiUsbServices subclass or declare services");
+            return false;
+        }
+
+        AppAccumulator accumulator = appMap.get(appId);
+        if (accumulator == null) {
+            accumulator = new AppAccumulator(appId, appName, appVersion);
+            appMap.put(appId, accumulator);
+        }
+
+        boolean collected = true;
+        for (TypeElement serviceType : serviceTypes) {
+            if (!validateService(serviceType)) {
+                collected = false;
+                continue;
+            }
+            if (!types.isSubtype(appType.asType(), serviceType.asType())) {
+                error(appType, "@HiUsbApp class must implement " + serviceType.getQualifiedName());
+                collected = false;
+                continue;
+            }
+            String serviceId = serviceType.getQualifiedName().toString();
+            if (accumulator.hasService(serviceId)) {
+                continue;
+            }
+            List<MethodDescriptor> methods = new ArrayList<>();
+            if (!collectMethods(serviceType, annotatedMethodsOf(serviceType), scanner, methods)) {
+                collected = false;
+                continue;
+            }
+            if (methods.isEmpty()) {
+                continue;
+            }
+            ServiceDescriptor descriptor = new ServiceDescriptor(serviceType, appType, serviceId, methods);
+            descriptor.fingerprint = Fingerprints.sha256(Fingerprints.describeService(serviceId, methods));
+            accumulator.services.add(descriptor);
+        }
+        return collected;
+    }
+
+    private List<TypeElement> declaredServiceTypes(TypeElement appType) {
+        List<TypeElement> serviceTypes = new ArrayList<>();
         for (TypeMirror declared : Annotations.typeList(appType, APP_ANNOTATION, "services")) {
             Element element = types.asElement(declared);
             if (!(element instanceof TypeElement) || element.getKind() != ElementKind.CLASS) {
                 error(appType, "declared service must be a class: " + declared);
                 continue;
             }
-            TypeElement serviceType = (TypeElement) element;
-            List<ExecutableElement> methods = annotatedMethodsOf(serviceType);
-            if (methods.isEmpty()) {
-                error(appType, "declared service has no @HiUsbMethod: " + serviceType.getQualifiedName());
-                continue;
-            }
-            serviceMethods.put(serviceType, methods);
+            serviceTypes.add((TypeElement) element);
         }
-        for (Map.Entry<TypeElement, List<ExecutableElement>> entry : groupByService(methodElements).entrySet()) {
-            List<ExecutableElement> existing = serviceMethods.get(entry.getKey());
-            if (existing == null) {
-                serviceMethods.put(entry.getKey(), entry.getValue());
-                continue;
+        return serviceTypes;
+    }
+
+    private List<TypeElement> deriveServices(TypeElement appType) {
+        List<TypeElement> serviceTypes = new ArrayList<>();
+        TypeMirror superMirror = appType.getSuperclass();
+        while (superMirror != null && superMirror.getKind() == TypeKind.DECLARED) {
+            TypeElement superElement = (TypeElement) ((DeclaredType) superMirror).asElement();
+            if (superElement.getQualifiedName().contentEquals("java.lang.Object")) {
+                break;
             }
-            for (ExecutableElement method : entry.getValue()) {
-                if (!existing.contains(method)) {
-                    existing.add(method);
-                }
+            if (!annotatedMethodsOf(superElement).isEmpty()) {
+                serviceTypes.add(superElement);
             }
+            superMirror = superElement.getSuperclass();
         }
-        return serviceMethods;
+        return serviceTypes;
     }
 
     private List<ExecutableElement> annotatedMethodsOf(TypeElement serviceType) {
@@ -311,7 +374,8 @@ public final class HiUsbProcessor extends AbstractProcessor {
         TypeElement requestSuper = elements.getTypeElement(REQUEST_TYPE);
         TypeElement responseSuper = elements.getTypeElement(RESPONSE_TYPE);
         for (ExecutableElement method : annotatedMethods) {
-            String methodId = Annotations.stringValue(method, METHOD_ANNOTATION, "id", "");            if (methodId.isEmpty()) {
+            String methodId = Annotations.stringValue(method, METHOD_ANNOTATION, "id", "");
+            if (methodId.isEmpty()) {
                 error(method, "@HiUsbMethod id must not be empty");
                 valid = false;
                 continue;
@@ -402,50 +466,6 @@ public final class HiUsbProcessor extends AbstractProcessor {
         return responseMirror;
     }
 
-    private TypeElement findImplementation(TypeElement serviceType, Set<? extends Element> rootElements) {
-        List<TypeElement> candidates = new ArrayList<>();
-        Set<TypeElement> allTypes = new LinkedHashSet<>();
-        for (Element root : rootElements) {
-            collectTypes(root, allTypes);
-        }
-        for (TypeElement candidate : allTypes) {
-            if (candidate.getKind() != ElementKind.CLASS) {
-                continue;
-            }
-            if (candidate.getModifiers().contains(Modifier.ABSTRACT)) {
-                continue;
-            }
-            if (candidate.equals(serviceType)) {
-                continue;
-            }
-            if (types.isSubtype(candidate.asType(), serviceType.asType())) {
-                candidates.add(candidate);
-            }
-        }
-        if (candidates.isEmpty()) {
-            return null;
-        }
-        if (candidates.size() > 1) {
-            error(serviceType, "multiple implementations found for " + serviceType.getQualifiedName());
-            return null;
-        }
-        TypeElement implementation = candidates.get(0);
-        if (!hasPublicNoArgConstructor(implementation)) {
-            error(implementation, "service implementation must provide a public no-arg constructor");
-            return null;
-        }
-        return implementation;
-    }
-
-    private void collectTypes(Element element, Set<TypeElement> out) {
-        if (element instanceof TypeElement) {
-            out.add((TypeElement) element);
-        }
-        for (Element enclosed : element.getEnclosedElements()) {
-            collectTypes(enclosed, out);
-        }
-    }
-
     private boolean hasPublicNoArgConstructor(TypeElement type) {
         for (Element enclosed : type.getEnclosedElements()) {
             if (enclosed.getKind() != ElementKind.CONSTRUCTOR) {
@@ -460,11 +480,11 @@ public final class HiUsbProcessor extends AbstractProcessor {
         return false;
     }
 
-    private void writeModuleIndex() throws IOException {
-        FileObject resource = filer.createResource(StandardLocation.CLASS_OUTPUT, "", MODULE_INDEX);
+    private void writeIndex(String indexPath, String className) throws IOException {
+        FileObject resource = filer.createResource(StandardLocation.CLASS_OUTPUT, "", indexPath);
         Writer writer = resource.openWriter();
         try {
-            writer.write(ModuleGenerator.GENERATED_PACKAGE + "." + ModuleGenerator.MODULE_CLASS_NAME);
+            writer.write(className);
             writer.write("\n");
         } finally {
             writer.close();
@@ -476,6 +496,29 @@ public final class HiUsbProcessor extends AbstractProcessor {
             messager.printMessage(Diagnostic.Kind.ERROR, message);
         } else {
             messager.printMessage(Diagnostic.Kind.ERROR, message, element);
+        }
+    }
+
+    private static final class AppAccumulator {
+
+        final String appId;
+        final String appName;
+        final String appVersion;
+        final List<ServiceDescriptor> services = new ArrayList<>();
+
+        AppAccumulator(String appId, String appName, String appVersion) {
+            this.appId = appId;
+            this.appName = appName;
+            this.appVersion = appVersion;
+        }
+
+        boolean hasService(String serviceId) {
+            for (ServiceDescriptor service : services) {
+                if (service.serviceId.equals(serviceId)) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

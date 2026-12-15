@@ -26,6 +26,8 @@ dependencies {
     api libs.moshi
     api libs.okio
 
+    annotationProcessor project(':hiusb-processor')
+
     testImplementation libs.junit
 }
 
@@ -72,7 +74,9 @@ tasks.register('verifyBundledAar') {
                         'com/newlandnpt/sdk/hiusb/api/service/HiUsbServices.class',
                         'com/newlandnpt/sdk/hiusb/api/annotation/HiUsbApp.class',
                         'com/newlandnpt/sdk/hiusb/rpc/Envelope.class',
-                        'com/newlandnpt/sdk/hiusb/serialization/HiUsbModule.class',
+                        'com/newlandnpt/sdk/hiusb/serialization/HiUsbContract.class',
+                        'com/newlandnpt/sdk/hiusb/serialization/HiUsbAppRegistry.class',
+                        'com/newlandnpt/sdk/hiusb/generated/HiUsbGeneratedContract.class',
                         'com/newlandnpt/sdk/hiusb/transport/FrameReader.class',
                         'com/newlandnpt/sdk/hiusb/host/HiUsbHostCore.class',
                         'com/newlandnpt/sdk/hiusb/device/HiUsbDeviceRuntime.class',

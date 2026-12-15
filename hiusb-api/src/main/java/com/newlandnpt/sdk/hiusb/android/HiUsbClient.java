@@ -18,10 +18,12 @@ import com.newlandnpt.sdk.hiusb.api.error.HiUsbException;
 import com.newlandnpt.sdk.hiusb.api.log.HiUsbLog;
 import com.newlandnpt.sdk.hiusb.api.service.HiUsbServices;
 import com.newlandnpt.sdk.hiusb.host.HiUsbHostCore;
-import com.newlandnpt.sdk.hiusb.serialization.HiUsbModule;
+import com.newlandnpt.sdk.hiusb.api.model.HiUsbAppInfo;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbContract;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbModules;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
@@ -35,12 +37,17 @@ public final class HiUsbClient {
         void onUsbDeviceDetached(UsbDevice device);
     }
 
+    private interface UsbDetachHook {
+
+        void onDetached(UsbDevice device);
+    }
+
     private static final String TAG = "HiUsbClient";
 
     private final Context context;
     private final HiUsbManagerHolder managerHolder;
     private final HiUsbConfig config;
-    private final HiUsbModule module;
+    private final HiUsbContract contract;
     private final Executor callbackExecutor;
     private final List<HiUsbConnectionListener> connectionListeners = new CopyOnWriteArrayList<>();
     private final List<UsbDeviceListener> deviceListeners = new CopyOnWriteArrayList<>();
@@ -51,8 +58,13 @@ public final class HiUsbClient {
     private HiUsbClient(Context context, HiUsbConfig config) {
         this.context = context.getApplicationContext();
         this.config = config == null ? HiUsbConfig.defaults() : config;
-        this.module = HiUsbModules.load();
-        this.managerHolder = new HiUsbManagerHolder(this.context, deviceListeners);
+        this.contract = HiUsbModules.contract();
+        this.managerHolder = new HiUsbManagerHolder(this.context, deviceListeners, new UsbDetachHook() {
+            @Override
+            public void onDetached(UsbDevice device) {
+                handleUsbDetached(device);
+            }
+        });
         final Handler handler = new Handler(Looper.getMainLooper());
         this.callbackExecutor = new Executor() {
             @Override
@@ -95,7 +107,7 @@ public final class HiUsbClient {
         if (current != null) {
             current.release();
         }
-        HiUsbHostCore created = HiUsbHostCore.create(module,
+        HiUsbHostCore created = HiUsbHostCore.create(contract,
                 new AoaHostTransportProvider(context, device), config, callbackExecutor);
         for (HiUsbConnectionListener listener : connectionListeners) {
             created.addConnectionListener(listener);
@@ -126,13 +138,18 @@ public final class HiUsbClient {
         return current == null ? null : current.sessionId();
     }
 
-    public <T extends HiUsbServices> T getService(Class<T> serviceType) {
+    public <T extends HiUsbServices> T getService(Class<T> serviceType, String appId) {
         ensureNotReleased();
         HiUsbHostCore current = core;
         if (current == null) {
             throw new HiUsbException(HiUsbErrorCode.SESSION_NOT_ESTABLISHED, "client is not connected");
         }
-        return current.getService(serviceType);
+        return current.getService(serviceType, appId);
+    }
+
+    public List<HiUsbAppInfo> deviceApps() {
+        HiUsbHostCore current = core;
+        return current == null ? Collections.<HiUsbAppInfo>emptyList() : current.deviceApps();
     }
 
     public void addConnectionListener(HiUsbConnectionListener listener) {
@@ -186,6 +203,32 @@ public final class HiUsbClient {
         managerHolder.release();
     }
 
+    /**
+     * accessory 设备被拔出（对端应用被杀、关机、拔线都会触发）时，HOST 侧必须立即终止会话，
+     * 否则残留的 session 会让后续请求把数据写进一个没人接收的端点。
+     */
+    private void handleUsbDetached(UsbDevice device) {
+        if (released || !isAccessory(device)) {
+            return;
+        }
+        HiUsbHostCore current = core;
+        if (current != null && current.isConnected()) {
+            HiUsbLog.w(TAG, "accessory detached, closing session");
+            try {
+                current.disconnect();
+            } catch (HiUsbException e) {
+                HiUsbLog.w(TAG, "failed to close session on detach: " + e.getMessage());
+            }
+        }
+    }
+
+    private static boolean isAccessory(UsbDevice device) {
+        return device != null
+                && device.getVendorId() == AoaProtocol.GOOGLE_VID
+                && (device.getProductId() == AoaProtocol.ACCESSORY_PID
+                || device.getProductId() == AoaProtocol.ACCESSORY_PID_WITH_AUDIO);
+    }
+
     private void ensureNotReleased() {
         if (released) {
             throw new HiUsbException(HiUsbErrorCode.SESSION_INVALID_STATE, "client has been released");
@@ -196,12 +239,14 @@ public final class HiUsbClient {
 
         private final Context context;
         private final List<UsbDeviceListener> listeners;
+        private final UsbDetachHook detachHook;
         private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private BroadcastReceiver receiver;
 
-        HiUsbManagerHolder(Context context, List<UsbDeviceListener> listeners) {
+        HiUsbManagerHolder(Context context, List<UsbDeviceListener> listeners, UsbDetachHook detachHook) {
             this.context = context;
             this.listeners = listeners;
+            this.detachHook = detachHook;
             register();
         }
 
@@ -245,6 +290,7 @@ public final class HiUsbClient {
             mainHandler.post(new Runnable() {
                 @Override
                 public void run() {
+                    detachHook.onDetached(device);
                     for (UsbDeviceListener listener : listeners) {
                         listener.onUsbDeviceDetached(device);
                     }

@@ -2,9 +2,9 @@ package com.newlandnpt.sdk.hiusb.rpc;
 
 public final class Protocol {
 
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
-    public static final String SDK_VERSION = "2.1.1";
+    public static final String SDK_VERSION = "2.2.0";
 
     public static final String FIELD_TYPE = "type";
     public static final String FIELD_PROTOCOL_VERSION = "protocolVersion";
@@ -21,6 +21,9 @@ public final class Protocol {
     public static final String ROLE = "role";
     public static final String ROLE_HOST = "host";
     public static final String ROLE_DEVICE = "device";
+
+    /** 设备端在握手中声明的心跳周期；缺省表示对端不支持心跳 */
+    public static final String FIELD_HEARTBEAT_INTERVAL = "heartbeatInterval";
 
     public static final String REGISTRY_APPS = "apps";
     public static final String APP_ID = "appId";

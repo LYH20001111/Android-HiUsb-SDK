@@ -4,15 +4,18 @@ public final class HiUsbConfig {
 
     public static final long DEFAULT_RPC_TIMEOUT_MILLIS = 30_000L;
     public static final long DEFAULT_HANDSHAKE_TIMEOUT_MILLIS = 10_000L;
+    public static final long DEFAULT_HEARTBEAT_INTERVAL_MILLIS = 3_000L;
     public static final int DEFAULT_MAX_CONCURRENCY = 4;
 
     private final long rpcTimeoutMillis;
     private final long handshakeTimeoutMillis;
+    private final long heartbeatIntervalMillis;
     private final int maxConcurrency;
 
     private HiUsbConfig(Builder builder) {
         this.rpcTimeoutMillis = builder.rpcTimeoutMillis;
         this.handshakeTimeoutMillis = builder.handshakeTimeoutMillis;
+        this.heartbeatIntervalMillis = builder.heartbeatIntervalMillis;
         this.maxConcurrency = builder.maxConcurrency;
     }
 
@@ -32,6 +35,10 @@ public final class HiUsbConfig {
         return handshakeTimeoutMillis;
     }
 
+    public long heartbeatIntervalMillis() {
+        return heartbeatIntervalMillis;
+    }
+
     public int maxConcurrency() {
         return maxConcurrency;
     }
@@ -40,6 +47,7 @@ public final class HiUsbConfig {
 
         private long rpcTimeoutMillis = DEFAULT_RPC_TIMEOUT_MILLIS;
         private long handshakeTimeoutMillis = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS;
+        private long heartbeatIntervalMillis = DEFAULT_HEARTBEAT_INTERVAL_MILLIS;
         private int maxConcurrency = DEFAULT_MAX_CONCURRENCY;
 
         public Builder rpcTimeoutMillis(long value) {
@@ -55,6 +63,14 @@ public final class HiUsbConfig {
                 throw new IllegalArgumentException("handshakeTimeoutMillis must be > 0");
             }
             this.handshakeTimeoutMillis = value;
+            return this;
+        }
+
+        public Builder heartbeatIntervalMillis(long value) {
+            if (value <= 0L) {
+                throw new IllegalArgumentException("heartbeatIntervalMillis must be > 0");
+            }
+            this.heartbeatIntervalMillis = value;
             return this;
         }
 

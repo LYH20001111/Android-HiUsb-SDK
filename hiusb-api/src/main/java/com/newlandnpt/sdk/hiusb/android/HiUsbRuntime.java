@@ -85,7 +85,8 @@ public final class HiUsbRuntime {
 
     private void start() {
         try {
-            deviceRuntime = HiUsbDeviceRuntime.create(HiUsbModules.load(), config);
+            deviceRuntime = HiUsbDeviceRuntime.create(HiUsbModules.contract(),
+                    HiUsbModules.appRegistry(), config);
             deviceRuntime.start();
             started = true;
             scheduler.scheduleWithFixedDelay(new Runnable() {

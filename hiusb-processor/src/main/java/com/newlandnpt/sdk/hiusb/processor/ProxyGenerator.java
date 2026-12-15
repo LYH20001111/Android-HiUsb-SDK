@@ -22,7 +22,7 @@ final class ProxyGenerator {
         return service.serviceType.getSimpleName().toString() + "_HiUsbProxy";
     }
 
-    static JavaFile generate(String packageName, String appId, ServiceDescriptor service) {
+    static JavaFile generate(String packageName, ServiceDescriptor service) {
         ClassName serviceClass = ClassName.get(service.serviceType);
         ClassName proxyClass = ClassName.get(packageName, proxyClassName(service));
 
@@ -46,8 +46,8 @@ final class ProxyGenerator {
                     .returns(TypeName.VOID)
                     .addParameter(requestType, "request")
                     .addParameter(ParameterizedTypeName.get(CALLBACK, responseType), "callback")
-                    .addStatement("invoker.invoke($S, $S, $S, request, $T.class, callback)",
-                            appId, service.serviceId, method.methodId, responseType)
+                    .addStatement("invoker.invoke($S, $S, request, $T.class, callback)",
+                            service.serviceId, method.methodId, responseType)
                     .build());
         }
 

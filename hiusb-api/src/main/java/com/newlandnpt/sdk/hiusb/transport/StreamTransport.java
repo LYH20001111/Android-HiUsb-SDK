@@ -66,6 +66,10 @@ public final class StreamTransport implements HiUsbTransport {
                 if (read < 0) {
                     break;
                 }
+                if (read == 0) {
+                    // 轮询超时，本次无数据
+                    continue;
+                }
                 frameReader.push(chunk, 0, read, new HiUsbFrameSink() {
                     @Override
                     public void onFrame(byte[] payload) {

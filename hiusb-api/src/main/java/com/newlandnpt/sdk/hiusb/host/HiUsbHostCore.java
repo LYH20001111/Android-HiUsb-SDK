@@ -20,7 +20,7 @@ import com.newlandnpt.sdk.hiusb.rpc.Protocol;
 import com.newlandnpt.sdk.hiusb.rpc.RegistryCodec;
 import com.newlandnpt.sdk.hiusb.rpc.RpcProtocolException;
 import com.newlandnpt.sdk.hiusb.rpc.RpcStatus;
-import com.newlandnpt.sdk.hiusb.serialization.HiUsbModule;
+import com.newlandnpt.sdk.hiusb.serialization.HiUsbContract;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbSerializationException;
 import com.newlandnpt.sdk.hiusb.serialization.MoshiPayloadCodec;
 import com.newlandnpt.sdk.hiusb.serialization.PayloadCodec;
@@ -47,7 +47,10 @@ public final class HiUsbHostCore {
 
     private static final String TAG = "HiUsbHost";
 
-    private final HiUsbModule module;
+    /** 连续若干个心跳周期没有收到对端任何帧即判定失联 */
+    private static final long HEARTBEAT_TIMEOUT_FACTOR = 3L;
+
+    private final HiUsbContract contract;
     private final HiUsbTransportProvider transportProvider;
     private final HiUsbConfig config;
     private final Executor callbackExecutor;
@@ -67,33 +70,36 @@ public final class HiUsbHostCore {
     private volatile int deviceProtocolVersion = -1;
     private volatile List<HiUsbAppInfo> deviceApps = Collections.emptyList();
     private volatile ScheduledFuture<?> handshakeTimeout;
+    private volatile ScheduledFuture<?> heartbeatWatchdog;
+    private volatile long lastDeviceFrameAt;
+    private volatile long deviceHeartbeatIntervalMillis;
     private volatile boolean released;
 
-    private HiUsbHostCore(HiUsbModule module,
+    private HiUsbHostCore(HiUsbContract contract,
                           HiUsbTransportProvider transportProvider,
                           HiUsbConfig config,
                           Executor callbackExecutor) {
-        this.module = module;
+        this.contract = contract;
         this.transportProvider = transportProvider;
         this.config = config;
         this.callbackExecutor = callbackExecutor;
-        this.payloadCodec = new MoshiPayloadCodec(module);
+        this.payloadCodec = new MoshiPayloadCodec(contract);
         this.scheduler = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("hiusb-host-timer"));
         this.worker = Executors.newSingleThreadExecutor(new DaemonThreadFactory("hiusb-host-worker"));
     }
 
-    public static HiUsbHostCore create(HiUsbModule module,
+    public static HiUsbHostCore create(HiUsbContract contract,
                                        HiUsbTransportProvider transportProvider,
                                        HiUsbConfig config,
                                        Executor callbackExecutor) {
-        if (module == null) {
-            throw new HiUsbException(HiUsbErrorCode.RUNTIME_NOT_INITIALIZED, "module == null");
+        if (contract == null) {
+            throw new HiUsbException(HiUsbErrorCode.RUNTIME_NOT_INITIALIZED, "contract == null");
         }
         if (transportProvider == null) {
             throw new HiUsbException(HiUsbErrorCode.RUNTIME_NOT_INITIALIZED, "transportProvider == null");
         }
         return new HiUsbHostCore(
-                module,
+                contract,
                 transportProvider,
                 config == null ? HiUsbConfig.defaults() : config,
                 callbackExecutor == null ? new Executor() {
@@ -246,7 +252,7 @@ public final class HiUsbHostCore {
         listeners.remove(listener);
     }
 
-    public <T extends HiUsbServices> T getService(Class<T> serviceType) {
+    public <T extends HiUsbServices> T getService(Class<T> serviceType, String appId) {
         if (serviceType == null) {
             throw new IllegalArgumentException("serviceType == null");
         }
@@ -255,7 +261,10 @@ public final class HiUsbHostCore {
         if (state != HiUsbConnectionState.CONNECTED || currentSession == null) {
             throw new HiUsbException(HiUsbErrorCode.SESSION_NOT_ESTABLISHED, "session is not established");
         }
-        if (!module.supportsProxy(serviceType)) {
+        if (appId == null || appId.isEmpty()) {
+            throw new HiUsbException(HiUsbErrorCode.APP_NOT_FOUND, "appId must not be empty");
+        }
+        if (!contract.supportsProxy(serviceType)) {
             throw new HiUsbException(HiUsbErrorCode.SERVICE_NOT_FOUND,
                     "no generated proxy for " + serviceType.getName());
         }
@@ -264,23 +273,24 @@ public final class HiUsbHostCore {
         if (local == null) {
             throw new HiUsbException(HiUsbErrorCode.SERVICE_NOT_FOUND, "service not declared: " + serviceId);
         }
-        HiUsbAppInfo deviceApp = findDeviceApp(module.appId());
+        HiUsbAppInfo deviceApp = findDeviceApp(appId);
         if (deviceApp == null) {
-            throw new HiUsbException(HiUsbErrorCode.APP_NOT_FOUND, "app not provided by device: " + module.appId());
+            throw new HiUsbException(HiUsbErrorCode.APP_NOT_FOUND, "app not provided by device: " + appId);
         }
         HiUsbServiceInfo remote = deviceApp.service(serviceId);
         if (remote == null) {
-            throw new HiUsbException(HiUsbErrorCode.SERVICE_NOT_FOUND, "service not provided by device: " + serviceId);
+            throw new HiUsbException(HiUsbErrorCode.SERVICE_NOT_FOUND,
+                    "service not provided by app " + appId + ": " + serviceId);
         }
         if (!equalFingerprint(local.fingerprint(), remote.fingerprint())) {
             throw new HiUsbException(HiUsbErrorCode.API_FINGERPRINT_MISMATCH,
                     "api fingerprint mismatch for " + serviceId);
         }
-        return module.createProxy(serviceType, new SessionInvoker(currentSession));
+        return contract.createProxy(serviceType, new SessionInvoker(currentSession, appId));
     }
 
     private HiUsbServiceInfo findLocalService(String serviceId) {
-        for (HiUsbServiceInfo service : module.services()) {
+        for (HiUsbServiceInfo service : contract.services()) {
             if (serviceId.equals(service.serviceId())) {
                 return service;
             }
@@ -306,6 +316,7 @@ public final class HiUsbHostCore {
             HiUsbLog.w(TAG, "drop frame from stale session");
             return;
         }
+        lastDeviceFrameAt = System.currentTimeMillis();
         Envelope envelope;
         try {
             envelope = envelopeCodec.decode(payload);
@@ -330,6 +341,9 @@ public final class HiUsbHostCore {
             case RESPONSE:
                 handleResponse(envelope);
                 break;
+            case HEARTBEAT:
+                // 心跳只用于刷新 lastDeviceFrameAt，无需处理
+                break;
             default:
                 HiUsbLog.w(TAG, "unexpected message type from device: " + envelope.type());
                 break;
@@ -346,6 +360,12 @@ public final class HiUsbHostCore {
         }
         deviceProtocolVersion = version;
         deviceSessionId = envelope.sessionId();
+        Object heartbeatInterval = envelope.payload() == null
+                ? null
+                : envelope.payload().get(Protocol.FIELD_HEARTBEAT_INTERVAL);
+        // 只有对端声明了心跳周期才启动看门狗，兼容未实现心跳的旧设备端
+        deviceHeartbeatIntervalMillis = heartbeatInterval instanceof Number
+                ? ((Number) heartbeatInterval).longValue() : 0L;
         if (version != Protocol.VERSION) {
             terminate(generation, HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH,
                     "device protocol version " + version + " != " + Protocol.VERSION, null, true, false);
@@ -382,9 +402,9 @@ public final class HiUsbHostCore {
         if (!connected) {
             return;
         }
-        HiUsbAppInfo localApp = new HiUsbAppInfo(module.appId(), module.appName(),
-                module.appVersion(), module.appFingerprint(), module.services());
-        logFingerprintState(localApp, apps);
+        lastDeviceFrameAt = System.currentTimeMillis();
+        startHeartbeatWatchdog(generation);
+        logFingerprintState(apps);
         final String connectedSession = sessionId;
         for (final HiUsbConnectionListener listener : listeners) {
             callbackExecutor.execute(new Runnable() {
@@ -396,27 +416,20 @@ public final class HiUsbHostCore {
         }
     }
 
-    private void logFingerprintState(HiUsbAppInfo localApp, List<HiUsbAppInfo> remoteApps) {
-        HiUsbAppInfo remoteApp = null;
-        for (HiUsbAppInfo app : remoteApps) {
-            if (app.appId().equals(localApp.appId())) {
-                remoteApp = app;
-                break;
-            }
-        }
-        if (remoteApp == null) {
-            HiUsbLog.w(TAG, "device does not provide app " + localApp.appId());
+    private void logFingerprintState(List<HiUsbAppInfo> remoteApps) {
+        if (remoteApps.isEmpty()) {
+            HiUsbLog.w(TAG, "device reported no app");
             return;
         }
-        if (!equalFingerprint(localApp.fingerprint(), remoteApp.fingerprint())) {
-            HiUsbLog.w(TAG, "app api fingerprint mismatch: " + localApp.appId());
-        }
-        for (HiUsbServiceInfo local : localApp.services()) {
-            HiUsbServiceInfo remote = remoteApp.service(local.serviceId());
-            if (remote == null) {
-                HiUsbLog.w(TAG, "device does not provide service " + local.serviceId());
-            } else if (!equalFingerprint(local.fingerprint(), remote.fingerprint())) {
-                HiUsbLog.w(TAG, "service api fingerprint mismatch: " + local.serviceId());
+        for (HiUsbAppInfo remoteApp : remoteApps) {
+            for (HiUsbServiceInfo remote : remoteApp.services()) {
+                HiUsbServiceInfo local = findLocalService(remote.serviceId());
+                if (local == null) {
+                    HiUsbLog.w(TAG, "contract does not declare service " + remote.serviceId()
+                            + " provided by app " + remoteApp.appId());
+                } else if (!equalFingerprint(local.fingerprint(), remote.fingerprint())) {
+                    HiUsbLog.w(TAG, "service api fingerprint mismatch: " + remote.serviceId());
+                }
             }
         }
     }
@@ -487,7 +500,9 @@ public final class HiUsbHostCore {
             deviceApps = Collections.emptyList();
             deviceSessionId = null;
             deviceProtocolVersion = -1;
+            deviceHeartbeatIntervalMillis = 0L;
             cancelHandshakeTimeout();
+            cancelHeartbeatWatchdog();
             shouldNotify = state != HiUsbConnectionState.DISCONNECTED || error;
             state = error ? HiUsbConnectionState.ERROR : HiUsbConnectionState.DISCONNECTED;
         }
@@ -519,6 +534,35 @@ public final class HiUsbHostCore {
         if (future != null) {
             future.cancel(false);
             handshakeTimeout = null;
+        }
+    }
+
+    private void startHeartbeatWatchdog(final long generation) {
+        cancelHeartbeatWatchdog();
+        final long interval = deviceHeartbeatIntervalMillis;
+        if (interval <= 0L) {
+            return;
+        }
+        final long timeout = interval * HEARTBEAT_TIMEOUT_FACTOR;
+        final long checkInterval = Math.min(interval, 1000L);
+        heartbeatWatchdog = scheduler.scheduleWithFixedDelay(new Runnable() {
+            @Override
+            public void run() {
+                long idle = System.currentTimeMillis() - lastDeviceFrameAt;
+                if (idle > timeout) {
+                    HiUsbLog.w(TAG, "device heartbeat lost, idle " + idle + "ms");
+                    terminate(generation, HiUsbErrorCode.USB_DISCONNECTED,
+                            "device heartbeat lost, idle " + idle + "ms", null, false, false);
+                }
+            }
+        }, timeout, checkInterval, TimeUnit.MILLISECONDS);
+    }
+
+    private void cancelHeartbeatWatchdog() {
+        ScheduledFuture<?> future = heartbeatWatchdog;
+        if (future != null) {
+            future.cancel(false);
+            heartbeatWatchdog = null;
         }
     }
 
@@ -586,7 +630,7 @@ public final class HiUsbHostCore {
             }
         }, config.rpcTimeoutMillis(), TimeUnit.MILLISECONDS));
 
-        Envelope envelope = new Envelope()
+        final Envelope envelope = new Envelope()
                 .type(MessageType.REQUEST)
                 .protocolVersion(Protocol.VERSION)
                 .sessionId(currentSession)
@@ -595,18 +639,53 @@ public final class HiUsbHostCore {
                 .serviceId(serviceId)
                 .methodId(methodId)
                 .payload(payload);
-        HiUsbTransport current = transport;
-        if (current == null) {
+        if (transport == null) {
             pendingRequests.remove(requestId);
             pending.error(HiUsbErrorCode.SESSION_CLOSED, "session is closed");
             return;
         }
+        // 发送必须离开调用线程：bulkTransfer 是阻塞系统调用，业务方常在 UI 线程发起请求
         try {
-            current.send(envelopeCodec.encode(envelope));
+            worker.execute(new Runnable() {
+                @Override
+                public void run() {
+                    byte[] frame;
+                    try {
+                        frame = envelopeCodec.encode(envelope);
+                    } catch (RuntimeException e) {
+                        HiUsbLog.e(TAG, "failed to encode request", e);
+                        PendingRequest failed = pendingRequests.remove(requestId);
+                        if (failed != null) {
+                            failed.error(HiUsbErrorCode.RPC_INTERNAL_ERROR, String.valueOf(e.getMessage()));
+                        }
+                        return;
+                    }
+                    sendRequestFrame(generation, requestId, frame);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            pendingRequests.remove(requestId);
+            pending.error(HiUsbErrorCode.SESSION_CLOSED, "client released");
+        }
+    }
+
+    private void sendRequestFrame(long generation, String requestId, byte[] frame) {
+        HiUsbTransport current = transport;
+        if (current == null || generation != sessionGeneration.get()) {
+            PendingRequest pending = pendingRequests.remove(requestId);
+            if (pending != null) {
+                pending.error(HiUsbErrorCode.SESSION_CLOSED, "session is closed");
+            }
+            return;
+        }
+        try {
+            current.send(frame);
         } catch (RuntimeException e) {
             HiUsbLog.e(TAG, "failed to send request", e);
-            pendingRequests.remove(requestId);
-            pending.error(HiUsbErrorCode.RPC_SEND_FAILED, String.valueOf(e.getMessage()));
+            PendingRequest pending = pendingRequests.remove(requestId);
+            if (pending != null) {
+                pending.error(HiUsbErrorCode.RPC_SEND_FAILED, String.valueOf(e.getMessage()));
+            }
             terminate(generation, HiUsbErrorCode.RPC_SEND_FAILED, String.valueOf(e.getMessage()), e, false, false);
         }
     }
@@ -614,15 +693,18 @@ public final class HiUsbHostCore {
     private final class SessionInvoker implements HiUsbInvoker {
 
         private final String boundSessionId;
+        private final String boundAppId;
 
-        SessionInvoker(String boundSessionId) {
+        SessionInvoker(String boundSessionId, String boundAppId) {
             this.boundSessionId = boundSessionId;
+            this.boundAppId = boundAppId;
         }
 
         @Override
-        public void invoke(String appId, String serviceId, String methodId, HiUsbRequest request,
+        public void invoke(String serviceId, String methodId, HiUsbRequest request,
                            Class<? extends HiUsbResponse> responseType, HiUsbCallback<?> callback) {
-            HiUsbHostCore.this.invoke(boundSessionId, appId, serviceId, methodId, request, responseType, callback);
+            HiUsbHostCore.this.invoke(boundSessionId, boundAppId, serviceId, methodId, request,
+                    responseType, callback);
         }
     }
 

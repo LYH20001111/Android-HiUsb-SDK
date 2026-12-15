@@ -15,6 +15,7 @@ import com.newlandnpt.sdk.hiusb.api.listener.HiUsbConnectionListener;
 import com.newlandnpt.sdk.hiusb.api.error.HiUsbException;
 import com.newlandnpt.sdk.hiusb.android.HiUsbClient;
 import com.newlandnpt.sdk.hiusb.api.constants.Currency;
+import com.newlandnpt.sdk.hiusb.api.model.HiUsbAppInfo;
 import com.newlandnpt.sdk.hiusb.api.service.HiUsbPaymentService;
 import com.newlandnpt.sdk.hiusb.api.service.HiUsbQueryService;
 import com.newlandnpt.sdk.hiusb.api.request.PaymentRequest;
@@ -23,6 +24,7 @@ import com.newlandnpt.sdk.hiusb.api.request.QueryRequest;
 import com.newlandnpt.sdk.hiusb.api.response.QueryResponse;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +35,12 @@ public class HiUsbHostDemoActivity extends Activity {
     private TextView statusView;
     private HiUsbPaymentService paymentService;
     private HiUsbQueryService queryService;
+    private String paymentAppId;
+    private String queryAppId;
+
+    private interface AppAction {
+        void run(String appId);
+    }
 
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss", Locale.getDefault());
 
@@ -47,8 +55,11 @@ public class HiUsbHostDemoActivity extends Activity {
             @Override
             public void onConnected(String sessionId) {
                 log("已连接，sessionId=" + sessionId);
+                log("对端应用: " + describeApps(client.deviceApps()));
                 paymentService = null;
                 queryService = null;
+                paymentAppId = null;
+                queryAppId = null;
             }
 
             @Override
@@ -56,6 +67,8 @@ public class HiUsbHostDemoActivity extends Activity {
                 log("连接断开 [" + code + "] " + message);
                 paymentService = null;
                 queryService = null;
+                paymentAppId = null;
+                queryAppId = null;
             }
 
             @Override
@@ -156,32 +169,38 @@ public class HiUsbHostDemoActivity extends Activity {
     }
 
     private void pay() {
-        try {
-            if (paymentService == null) {
-                paymentService = client.getService(HiUsbPaymentService.class);
-            }
-            PaymentRequest request = new PaymentRequest();
-            request.orderId = "ORDER-" + System.currentTimeMillis();
-            request.amount = 1999L;
-            request.currency = Currency.CNY;
-            request.channel = "qr";
-            log("调用 cardPayment: " + request.orderId);
-            paymentService.cardPayment(request, new HiUsbCallback<PaymentResponse>() {
-                @Override
-                public void onSuccess(PaymentResponse response) {
-                    log("支付成功: tx=" + response.transactionId
-                            + ", success=" + response.success
-                            + ", message=" + response.message);
-                }
+        withTargetApp(HiUsbPaymentService.class.getName(), "支付", new AppAction() {
+            @Override
+            public void run(String appId) {
+                try {
+                    if (paymentService == null || !appId.equals(paymentAppId)) {
+                        paymentService = client.getService(HiUsbPaymentService.class, appId);
+                        paymentAppId = appId;
+                    }
+                    PaymentRequest request = new PaymentRequest();
+                    request.orderId = "ORDER-" + System.currentTimeMillis();
+                    request.amount = 1999L;
+                    request.currency = Currency.CNY;
+                    request.channel = "qr";
+                    log("调用 " + appId + "#cardPayment: " + request.orderId);
+                    paymentService.cardPayment(request, new HiUsbCallback<PaymentResponse>() {
+                        @Override
+                        public void onSuccess(PaymentResponse response) {
+                            log("支付成功: tx=" + response.transactionId
+                                    + ", success=" + response.success
+                                    + ", message=" + response.message);
+                        }
 
-                @Override
-                public void onError(int code, String message) {
-                    log("支付失败 [" + code + "] " + message);
+                        @Override
+                        public void onError(int code, String message) {
+                            log("支付失败 [" + code + "] " + message);
+                        }
+                    });
+                } catch (HiUsbException e) {
+                    log("调用失败 [" + e.code() + "] " + e.getMessage());
                 }
-            });
-        } catch (HiUsbException e) {
-            log("调用失败 [" + e.code() + "] " + e.getMessage());
-        }
+            }
+        });
     }
 
     private void query() {
@@ -192,24 +211,31 @@ public class HiUsbHostDemoActivity extends Activity {
         callQuery(3000L);
     }
 
-    private void callQuery(long sleepMillis) {
-        try {
-            if (queryService == null) {
-                queryService = client.getService(HiUsbQueryService.class);
+    private void callQuery(final long sleepMillis) {
+        withTargetApp(HiUsbQueryService.class.getName(), "查询", new AppAction() {
+            @Override
+            public void run(String appId) {
+                try {
+                    if (queryService == null || !appId.equals(queryAppId)) {
+                        queryService = client.getService(HiUsbQueryService.class, appId);
+                        queryAppId = appId;
+                    }
+                    QueryRequest request = new QueryRequest();
+                    request.key = "key-" + System.currentTimeMillis();
+                    request.sleepMillis = sleepMillis;
+                    log("调用 " + appId + "#" + (sleepMillis > 0L ? "slowQuery" : "query")
+                            + ": " + request.key);
+                    HiUsbQueryService service = queryService;
+                    if (sleepMillis > 0L) {
+                        service.slowQuery(request, queryCallback(request.key));
+                    } else {
+                        service.query(request, queryCallback(request.key));
+                    }
+                } catch (HiUsbException e) {
+                    log("调用失败 [" + e.code() + "] " + e.getMessage());
+                }
             }
-            QueryRequest request = new QueryRequest();
-            request.key = "key-" + System.currentTimeMillis();
-            request.sleepMillis = sleepMillis;
-            log("调用 " + (sleepMillis > 0L ? "slowQuery" : "query") + ": " + request.key);
-            HiUsbQueryService service = queryService;
-            if (sleepMillis > 0L) {
-                service.slowQuery(request, queryCallback(request.key));
-            } else {
-                service.query(request, queryCallback(request.key));
-            }
-        } catch (HiUsbException e) {
-            log("调用失败 [" + e.code() + "] " + e.getMessage());
-        }
+        });
     }
 
     private HiUsbCallback<QueryResponse> queryCallback(final String key) {
@@ -225,6 +251,54 @@ public class HiUsbHostDemoActivity extends Activity {
                 log("查询失败 [" + code + "] " + message);
             }
         };
+    }
+
+    private void withTargetApp(String serviceId, String actionName, final AppAction action) {
+        final List<HiUsbAppInfo> candidates = new ArrayList<>();
+        for (HiUsbAppInfo app : client.deviceApps()) {
+            if (app.service(serviceId) != null) {
+                candidates.add(app);
+            }
+        }
+        if (candidates.isEmpty()) {
+            log(actionName + "失败 [APP_NOT_FOUND] 对端未提供 " + serviceId);
+            return;
+        }
+        if (candidates.size() == 1) {
+            action.run(candidates.get(0).appId());
+            return;
+        }
+        final String[] labels = new String[candidates.size()];
+        for (int i = 0; i < candidates.size(); i++) {
+            HiUsbAppInfo app = candidates.get(i);
+            labels[i] = app.appId() + "  " + app.appName() + "  v" + app.appVersion();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("选择处理" + actionName + "的应用")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        action.run(candidates.get(which).appId());
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private static String describeApps(List<HiUsbAppInfo> apps) {
+        if (apps.isEmpty()) {
+            return "无";
+        }
+        StringBuilder builder = new StringBuilder();
+        for (HiUsbAppInfo app : apps) {
+            if (builder.length() > 0) {
+                builder.append(", ");
+            }
+            builder.append(app.appId()).append("(").append(app.appName())
+                    .append(" v").append(app.appVersion()).append(", ")
+                    .append(app.services().size()).append(" services)");
+        }
+        return builder.toString();
     }
 
     private void log(final String message) {
