@@ -87,13 +87,13 @@ public final class HiUsbClient {
     }
 
     public void connect() {
-        List<UsbDevice> devices = usbDevices();
+        List<UsbDevice> devices = candidateDevices();
         if (devices.isEmpty()) {
-            throw new HiUsbException(HiUsbErrorCode.USB_DEVICE_NOT_FOUND, "no usb device attached");
+            throw new HiUsbException(HiUsbErrorCode.USB_DEVICE_NOT_FOUND, "no aoa-capable usb device attached");
         }
         if (devices.size() > 1) {
             throw new HiUsbException(HiUsbErrorCode.USB_DEVICE_AMBIGUOUS,
-                    "multiple usb devices attached, choose one explicitly");
+                    "multiple aoa-capable usb devices attached, choose one explicitly");
         }
         connect(devices.get(0));
     }
@@ -183,11 +183,47 @@ public final class HiUsbClient {
 
     public List<UsbDevice> usbDevices() {
         List<UsbDevice> devices = new ArrayList<>();
-        UsbManager usbManager = (UsbManager) context.getSystemService(Context.USB_SERVICE);
+        UsbManager usbManager = usbManager();
         if (usbManager != null) {
             devices.addAll(usbManager.getDeviceList().values());
         }
         return devices;
+    }
+
+    /**
+     * 可能作为 AOA 对端的设备列表，用于连接前的挑选：
+     * 1. 已处于 accessory 模式（18d1:2d0x）的设备直接入选，此时对端已完成切换，不存在歧义；
+     * 2. 其余设备只在已授权时探测一次 GET_PROTOCOL，不应答的设备（USB 网卡、Hub、U 盘等）被剔除；
+     * 3. 未授权设备无法探测，作为不确定项排在最后。
+     * 该方法不触发授权弹窗、不阻塞，可在 UI 线程调用。
+     */
+    public List<UsbDevice> candidateDevices() {
+        List<UsbDevice> all = usbDevices();
+        List<UsbDevice> accessories = new ArrayList<>();
+        for (UsbDevice device : all) {
+            if (AoaProbe.isAccessory(device)) {
+                accessories.add(device);
+            }
+        }
+        if (!accessories.isEmpty()) {
+            return accessories;
+        }
+        UsbManager usbManager = usbManager();
+        List<UsbDevice> capable = new ArrayList<>();
+        List<UsbDevice> unknown = new ArrayList<>();
+        for (UsbDevice device : all) {
+            if (usbManager == null || !usbManager.hasPermission(device)) {
+                unknown.add(device);
+            } else if (AoaProbe.supportsAccessory(usbManager, device)) {
+                capable.add(device);
+            }
+        }
+        capable.addAll(unknown);
+        return capable;
+    }
+
+    private UsbManager usbManager() {
+        return (UsbManager) context.getSystemService(Context.USB_SERVICE);
     }
 
     public void release() {
@@ -208,7 +244,7 @@ public final class HiUsbClient {
      * 否则残留的 session 会让后续请求把数据写进一个没人接收的端点。
      */
     private void handleUsbDetached(UsbDevice device) {
-        if (released || !isAccessory(device)) {
+        if (released || !AoaProbe.isAccessory(device)) {
             return;
         }
         HiUsbHostCore current = core;
@@ -220,13 +256,6 @@ public final class HiUsbClient {
                 HiUsbLog.w(TAG, "failed to close session on detach: " + e.getMessage());
             }
         }
-    }
-
-    private static boolean isAccessory(UsbDevice device) {
-        return device != null
-                && device.getVendorId() == AoaProtocol.GOOGLE_VID
-                && (device.getProductId() == AoaProtocol.ACCESSORY_PID
-                || device.getProductId() == AoaProtocol.ACCESSORY_PID_WITH_AUDIO);
     }
 
     private void ensureNotReleased() {

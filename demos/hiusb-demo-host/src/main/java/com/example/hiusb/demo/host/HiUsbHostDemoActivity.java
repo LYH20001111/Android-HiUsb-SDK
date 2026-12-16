@@ -117,17 +117,17 @@ public class HiUsbHostDemoActivity extends Activity {
     }
 
     private void connect() {
-        List<UsbDevice> devices = client.usbDevices();
+        List<UsbDevice> devices = client.candidateDevices();
         if (devices.isEmpty()) {
-            toast("未检测到 USB 设备，请先连接两台设备并打开程序B");
+            toast("未检测到可连接的 USB 设备，请先连接两台设备并打开程序B");
             return;
         }
         if (devices.size() == 1) {
-            log("检测到 1 个 USB 设备: " + describe(devices.get(0)));
+            log("检测到 1 个可连接的 USB 设备: " + describe(devices.get(0)));
             connectDevice(devices.get(0));
             return;
         }
-        log("检测到 " + devices.size() + " 个 USB 设备，请选择对端设备");
+        log("检测到 " + devices.size() + " 个可连接的 USB 设备，请选择对端设备");
         showDeviceChooser(devices);
     }
 

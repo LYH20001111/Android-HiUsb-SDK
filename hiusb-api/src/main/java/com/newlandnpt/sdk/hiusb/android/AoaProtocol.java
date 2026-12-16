@@ -31,6 +31,9 @@ final class AoaProtocol {
 
     static final long ACCESSORY_ATTACH_TIMEOUT_MILLIS = 15_000L;
 
+    /** 探测 GET_PROTOCOL 的超时：非 AOA 设备会直接 STALL，正常对端会立即应答。 */
+    static final int PROBE_TIMEOUT_MILLIS = 1_000;
+
     /** 读超时只用于轮询：超时表示"暂无数据"，由读线程继续下一次读，不会中断会话。 */
     static final int BULK_READ_TIMEOUT_MILLIS = 200;
 
