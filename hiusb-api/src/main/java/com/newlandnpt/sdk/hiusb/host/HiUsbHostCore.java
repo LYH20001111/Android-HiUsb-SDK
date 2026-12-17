@@ -17,6 +17,7 @@ import com.newlandnpt.sdk.hiusb.rpc.Envelope;
 import com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodec;
 import com.newlandnpt.sdk.hiusb.rpc.MessageType;
 import com.newlandnpt.sdk.hiusb.rpc.Protocol;
+import com.newlandnpt.sdk.hiusb.rpc.ProtocolNegotiator;
 import com.newlandnpt.sdk.hiusb.rpc.RegistryCodec;
 import com.newlandnpt.sdk.hiusb.rpc.RpcProtocolException;
 import com.newlandnpt.sdk.hiusb.rpc.RpcStatus;
@@ -67,7 +68,7 @@ public final class HiUsbHostCore {
     private volatile HiUsbTransport transport;
     private volatile String sessionId;
     private volatile String deviceSessionId;
-    private volatile int deviceProtocolVersion = -1;
+    private volatile int negotiatedProtocolVersion = -1;
     private volatile List<HiUsbAppInfo> deviceApps = Collections.emptyList();
     private volatile ScheduledFuture<?> handshakeTimeout;
     private volatile ScheduledFuture<?> heartbeatWatchdog;
@@ -187,11 +188,12 @@ public final class HiUsbHostCore {
         }
         sendEnvelope(generation, new Envelope()
                 .type(MessageType.HANDSHAKE)
-                .protocolVersion(Protocol.VERSION)
+                .protocolVersion(Protocol.MAX_SUPPORTED_VERSION)
                 .sessionId(newSessionId)
                 .requestId(UUID.randomUUID().toString())
                 .payloadOf(Protocol.ROLE, Protocol.ROLE_HOST,
-                        Protocol.FIELD_PROTOCOL_VERSION, Protocol.VERSION,
+                        Protocol.FIELD_MIN_VERSION, Protocol.MIN_SUPPORTED_VERSION,
+                        Protocol.FIELD_MAX_VERSION, Protocol.MAX_SUPPORTED_VERSION,
                         "sdkVersion", Protocol.SDK_VERSION));
     }
 
@@ -236,6 +238,13 @@ public final class HiUsbHostCore {
 
     public String deviceSessionId() {
         return deviceSessionId;
+    }
+
+    /**
+     * 本次会话协商出的协议版本；未连接时为 -1。
+     */
+    public int negotiatedProtocolVersion() {
+        return negotiatedProtocolVersion;
     }
 
     public List<HiUsbAppInfo> deviceApps() {
@@ -283,10 +292,22 @@ public final class HiUsbHostCore {
                     "service not provided by app " + appId + ": " + serviceId);
         }
         if (!equalFingerprint(local.fingerprint(), remote.fingerprint())) {
-            throw new HiUsbException(HiUsbErrorCode.API_FINGERPRINT_MISMATCH,
-                    "api fingerprint mismatch for " + serviceId);
+            handleFingerprintMismatch(serviceId);
         }
         return contract.createProxy(serviceType, new SessionInvoker(currentSession, appId));
+    }
+
+    /**
+     * 指纹只用来判断业务接口是否完全一致。默认策略是告警放行：
+     * 两端参数不完全相同属于允许的版本差异，由编解码层按当前版本字段自然容错，
+     * 需要严格拦截时可通过 {@link HiUsbConfig#apiCheckMode()} 切到 STRICT。
+     */
+    private void handleFingerprintMismatch(String serviceId) {
+        String message = "api fingerprint mismatch for " + serviceId;
+        if (config.apiCheckMode() == HiUsbConfig.ApiCheckMode.STRICT) {
+            throw new HiUsbException(HiUsbErrorCode.API_FINGERPRINT_MISMATCH, message);
+        }
+        HiUsbLog.w(TAG, message + ", calling is still allowed because apiCheckMode=WARN");
     }
 
     private HiUsbServiceInfo findLocalService(String serviceId) {
@@ -351,29 +372,34 @@ public final class HiUsbHostCore {
     }
 
     private void handleHandshake(long generation, Envelope envelope) {
-        int version = envelope.protocolVersion();
-        Object payloadVersion = envelope.payload() == null
-                ? null
-                : envelope.payload().get(Protocol.FIELD_PROTOCOL_VERSION);
-        if (payloadVersion instanceof Number) {
-            version = ((Number) payloadVersion).intValue();
+        Map<String, Object> payload = envelope.payload();
+        ProtocolNegotiator.Range remote = ProtocolNegotiator.readRange(payload);
+        if (remote == null) {
+            terminate(generation, HiUsbErrorCode.HANDSHAKE_FAILED,
+                    "handshake without protocol version range", null, true, false);
+            return;
         }
-        deviceProtocolVersion = version;
+        int negotiated = ProtocolNegotiator.negotiate(Protocol.LOCAL_RANGE, remote);
+        if (negotiated == ProtocolNegotiator.INCOMPATIBLE) {
+            terminate(generation, HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH,
+                    "no common protocol version: host " + Protocol.LOCAL_RANGE.describe()
+                            + ", device " + remote.describe(), null, true, false);
+            return;
+        }
+        negotiatedProtocolVersion = negotiated;
         deviceSessionId = envelope.sessionId();
-        Object heartbeatInterval = envelope.payload() == null
-                ? null
-                : envelope.payload().get(Protocol.FIELD_HEARTBEAT_INTERVAL);
-        // 只有对端声明了心跳周期才启动看门狗，兼容未实现心跳的旧设备端
+        Object heartbeatInterval = payload == null ? null : payload.get(Protocol.FIELD_HEARTBEAT_INTERVAL);
+        // 心跳是可选能力：对端声明了周期才启动看门狗
         deviceHeartbeatIntervalMillis = heartbeatInterval instanceof Number
                 ? ((Number) heartbeatInterval).longValue() : 0L;
-        if (version != Protocol.VERSION) {
-            terminate(generation, HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH,
-                    "device protocol version " + version + " != " + Protocol.VERSION, null, true, false);
+        if (negotiated != Protocol.MAX_SUPPORTED_VERSION) {
+            HiUsbLog.i(TAG, "negotiated protocol version " + negotiated
+                    + " with device " + remote.describe());
         }
     }
 
     private void handleRegistry(long generation, Envelope envelope) {
-        if (deviceProtocolVersion != Protocol.VERSION) {
+        if (negotiatedProtocolVersion < 0) {
             terminate(generation, HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH,
                     "handshake not completed", null, true, false);
             return;
@@ -421,16 +447,21 @@ public final class HiUsbHostCore {
             HiUsbLog.w(TAG, "device reported no app");
             return;
         }
+        int total = 0;
+        int mismatched = 0;
         for (HiUsbAppInfo remoteApp : remoteApps) {
             for (HiUsbServiceInfo remote : remoteApp.services()) {
+                total++;
                 HiUsbServiceInfo local = findLocalService(remote.serviceId());
-                if (local == null) {
-                    HiUsbLog.w(TAG, "contract does not declare service " + remote.serviceId()
-                            + " provided by app " + remoteApp.appId());
-                } else if (!equalFingerprint(local.fingerprint(), remote.fingerprint())) {
-                    HiUsbLog.w(TAG, "service api fingerprint mismatch: " + remote.serviceId());
+                if (local == null || !equalFingerprint(local.fingerprint(), remote.fingerprint())) {
+                    mismatched++;
                 }
             }
+        }
+        if (mismatched > 0) {
+            // 明细留给 getService，这里只报一行汇总，避免连接阶段刷屏
+            HiUsbLog.w(TAG, "service fingerprint differs: " + mismatched + "/" + total
+                    + " (apiCheckMode=" + config.apiCheckMode() + ")");
         }
     }
 
@@ -499,7 +530,7 @@ public final class HiUsbHostCore {
             sessionId = null;
             deviceApps = Collections.emptyList();
             deviceSessionId = null;
-            deviceProtocolVersion = -1;
+            negotiatedProtocolVersion = -1;
             deviceHeartbeatIntervalMillis = 0L;
             cancelHandshakeTimeout();
             cancelHeartbeatWatchdog();
@@ -632,7 +663,8 @@ public final class HiUsbHostCore {
 
         final Envelope envelope = new Envelope()
                 .type(MessageType.REQUEST)
-                .protocolVersion(Protocol.VERSION)
+                .protocolVersion(negotiatedProtocolVersion > 0
+                        ? negotiatedProtocolVersion : Protocol.MAX_SUPPORTED_VERSION)
                 .sessionId(currentSession)
                 .requestId(requestId)
                 .appId(appId)

@@ -21,7 +21,7 @@ android {
 }
 
 dependencies {
-    implementation files('libs/hiusb-2.2.0.aar')
+    implementation files('libs/hiusb-2.3.0.aar')
 
     implementation libs.moshi
     implementation libs.okio

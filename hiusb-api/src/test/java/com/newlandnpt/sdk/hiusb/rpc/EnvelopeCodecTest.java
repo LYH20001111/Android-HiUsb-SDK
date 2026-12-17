@@ -26,7 +26,7 @@ public class EnvelopeCodecTest {
 
         Envelope original = new Envelope()
                 .type(MessageType.REQUEST)
-                .protocolVersion(Protocol.VERSION)
+                .protocolVersion(Protocol.MAX_SUPPORTED_VERSION)
                 .sessionId("session-1")
                 .requestId("request-1")
                 .appId("HiUsb")
@@ -37,7 +37,7 @@ public class EnvelopeCodecTest {
         Envelope decoded = codec.decode(codec.encode(original));
 
         assertEquals(MessageType.REQUEST, decoded.type());
-        assertEquals(Protocol.VERSION, decoded.protocolVersion());
+        assertEquals(Protocol.MAX_SUPPORTED_VERSION, decoded.protocolVersion());
         assertEquals("session-1", decoded.sessionId());
         assertEquals("request-1", decoded.requestId());
         assertEquals("HiUsb", decoded.appId());
@@ -116,15 +116,33 @@ public class EnvelopeCodecTest {
     }
 
     @Test
-    public void rejectsUnknownMessageType() {
-        try {
-            codec.decode("{\"type\":\"UNKNOWN\"}");
-            fail("expected RpcProtocolException");
-        } catch (RpcProtocolException expected) {
-            assertTrue(expected.getMessage().contains("type"));
-        }
+    public void toleratesUnknownMessageType() {
+        // 新版本对端发来的扩展消息类型不能拖垮旧会话
+        Envelope decoded = codec.decode("{\"type\":\"FUTURE_FEATURE\",\"protocolVersion\":2}");
+        assertEquals(MessageType.UNKNOWN, decoded.type());
     }
 
+    @Test
+    public void toleratesMissingMessageType() {
+        Envelope decoded = codec.decode("{\"protocolVersion\":2}");
+        assertEquals(MessageType.UNKNOWN, decoded.type());
+    }
+
+    @Test
+    public void roundTripsVersionRange() {
+        Envelope original = new Envelope()
+                .type(MessageType.HANDSHAKE)
+                .sessionId("s-1")
+                .payloadOf(Protocol.FIELD_MIN_VERSION, Protocol.MIN_SUPPORTED_VERSION,
+                        Protocol.FIELD_MAX_VERSION, Protocol.MAX_SUPPORTED_VERSION);
+
+        Envelope decoded = codec.decode(codec.encode(original));
+
+        assertEquals(Protocol.MIN_SUPPORTED_VERSION,
+                ((Number) decoded.payload().get(Protocol.FIELD_MIN_VERSION)).intValue());
+        assertEquals(Protocol.MAX_SUPPORTED_VERSION,
+                ((Number) decoded.payload().get(Protocol.FIELD_MAX_VERSION)).intValue());
+    }
     @Test
     public void rejectsMalformedJson() {
         try {

@@ -13,6 +13,7 @@ import com.newlandnpt.sdk.hiusb.api.service.HiUsbServices;
 import com.newlandnpt.sdk.hiusb.device.HiUsbDeviceRuntime;
 import com.newlandnpt.sdk.hiusb.host.HiUsbHostCore;
 import com.newlandnpt.sdk.hiusb.host.HiUsbTransportProvider;
+import com.newlandnpt.sdk.hiusb.rpc.Protocol;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbContract;
 import com.newlandnpt.sdk.hiusb.serialization.HiUsbModules;
 import com.newlandnpt.sdk.hiusb.transport.HiUsbTransport;
@@ -62,6 +63,15 @@ public class EndToEndTest {
                 .rpcTimeoutMillis(400L)
                 .handshakeTimeoutMillis(3000L)
                 .maxConcurrency(4)
+                .build();
+    }
+
+    private static HiUsbConfig strictFingerprintConfig() {
+        return HiUsbConfig.builder()
+                .rpcTimeoutMillis(400L)
+                .handshakeTimeoutMillis(3000L)
+                .maxConcurrency(4)
+                .apiCheckMode(HiUsbConfig.ApiCheckMode.STRICT)
                 .build();
     }
 
@@ -133,6 +143,7 @@ public class EndToEndTest {
         assertEquals(HiUsbConnectionState.CONNECTED, host.getConnectionState());
         assertNotNull(host.sessionId());
         assertEquals(host.sessionId(), device.activeSessionId());
+        assertEquals(Protocol.MAX_SUPPORTED_VERSION, host.negotiatedProtocolVersion());
         assertEquals(1, host.deviceApps().size());
         assertEquals("HiUsb", host.deviceApps().get(0).appId());
 
@@ -259,15 +270,29 @@ public class EndToEndTest {
     }
 
     @Test
-    public void rejectsServiceWhenFingerprintMismatch() {
+    public void rejectsServiceWhenFingerprintMismatchInStrictMode() {
         HiUsbContract genuine = HiUsbModules.contract();
-        start(fastConfig(), new TamperedContract(genuine));
+        start(strictFingerprintConfig(), new TamperedContract(genuine));
         try {
             host.getService(HiUsbPaymentService.class, "HiUsb");
             fail("expected fingerprint mismatch");
         } catch (HiUsbException expected) {
             assertEquals(HiUsbErrorCode.API_FINGERPRINT_MISMATCH, expected.code());
         }
+    }
+
+    @Test
+    public void keepsCallingWhenFingerprintDiffersInDefaultMode() throws Exception {
+        HiUsbContract genuine = HiUsbModules.contract();
+        start(fastConfig(), new TamperedContract(genuine));
+
+        HiUsbPaymentService service = host.getService(HiUsbPaymentService.class, "HiUsb");
+        Result<CardPaymentResponse> result = new Result<>();
+        service.cardPayment(payment("A-3", 100L), result);
+
+        assertTrue("callback not invoked", result.await(3000L));
+        assertNotNull(result.response);
+        assertEquals("TX-A-3", result.response.transactionId);
     }
 
     private static final class Result<T> implements HiUsbCallback<T> {

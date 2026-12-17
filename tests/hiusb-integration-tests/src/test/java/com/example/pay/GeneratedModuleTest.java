@@ -193,4 +193,26 @@ public class GeneratedModuleTest {
         assertEquals("qr", restored.channel);
         assertEquals("tag", restored.tags.get(0));
     }
+
+    @Test
+    public void toleratesUnknownEnumValueAndExtraFields() {
+        Moshi.Builder builder = new Moshi.Builder();
+        contract.registerAdapters(builder);
+        com.newlandnpt.sdk.hiusb.generated.CardPaymentRequest_HiUsbJsonAdapter generated =
+                new com.newlandnpt.sdk.hiusb.generated.CardPaymentRequest_HiUsbJsonAdapter(builder.build());
+
+        Map<String, Object> tree = new LinkedHashMap<>();
+        tree.put("orderId", "O-8");
+        tree.put("currency", "AUD");
+        tree.put("future_field", 42);
+
+        CardPaymentRequest restored = generated.fromJsonValue(tree);
+
+        assertEquals("O-8", restored.orderId);
+        // 对端新增的枚举常量降级为 null，而不是抛异常中断这次调用
+        assertNull(restored.currency);
+        // 对端新增的字段被忽略，本地缺失字段保留默认值
+        assertEquals(0L, restored.amount);
+        assertNull(restored.channel);
+    }
 }

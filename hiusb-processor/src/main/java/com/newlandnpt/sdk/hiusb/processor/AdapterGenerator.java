@@ -26,6 +26,8 @@ final class AdapterGenerator {
     private static final ClassName JSON_READER = ClassName.get("com.squareup.moshi", "JsonReader");
     private static final ClassName JSON_WRITER = ClassName.get("com.squareup.moshi", "JsonWriter");
     private static final ClassName MOSHI = ClassName.get("com.squareup.moshi", "Moshi");
+    private static final ClassName TOLERANT_ENUM_ADAPTER =
+            ClassName.get("com.newlandnpt.sdk.hiusb.serialization", "TolerantEnumAdapter");
     private static final ClassName MOSHI_TYPES = ClassName.get("com.squareup.moshi", "Types");
     private static final ClassName LIST = ClassName.get(List.class);
     private static final ClassName IO_EXCEPTION = ClassName.get(IOException.class);
@@ -188,8 +190,18 @@ final class AdapterGenerator {
 
     private static CodeBlock adapterExpression(TypeModel type) {
         if (type.kind == TypeModel.Kind.LIST) {
+            if (type.item.kind == TypeModel.Kind.ENUM) {
+                // 列表内的枚举同样要容忍未知常量，否则整次调用会失败
+                return CodeBlock.of("$T.createList($T.class)",
+                        TOLERANT_ENUM_ADAPTER, ClassName.get(type.item.element));
+            }
             return CodeBlock.of("moshi.adapter($T.newParameterizedType($T.class, $T.class))",
                     MOSHI_TYPES, LIST, boxedTypeName(type.item));
+        }
+        if (type.kind == TypeModel.Kind.ENUM) {
+            // 未知枚举值不能抛异常：对端新增枚举常量属于允许的版本差异，这里降级为 null
+            return CodeBlock.of("$T.create($T.class)",
+                    TOLERANT_ENUM_ADAPTER, ClassName.get(type.element));
         }
         return CodeBlock.of("moshi.adapter($T.class)", boxedTypeName(type));
     }

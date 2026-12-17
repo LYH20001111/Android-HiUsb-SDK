@@ -4,7 +4,7 @@ plugins {
 }
 
 ext {
-    sdkVersion = '2.2.0'
+    sdkVersion = '2.3.0'
     sdkGroup = 'com.newlandnpt.sdk'
     sdkArtifact = 'hiusb'
 

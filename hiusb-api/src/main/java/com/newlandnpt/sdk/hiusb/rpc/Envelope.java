@@ -6,7 +6,7 @@ import java.util.Map;
 public final class Envelope {
 
     private MessageType type;
-    private int protocolVersion = Protocol.VERSION;
+    private int protocolVersion = Protocol.MAX_SUPPORTED_VERSION;
     private String sessionId;
     private String requestId;
     private String appId;

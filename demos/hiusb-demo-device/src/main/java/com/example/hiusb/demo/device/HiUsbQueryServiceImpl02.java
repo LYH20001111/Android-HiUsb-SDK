@@ -15,7 +15,7 @@ public class HiUsbQueryServiceImpl02 extends HiUsbQueryService {
 
     @Override
     public void query(QueryRequest request, HiUsbCallback<QueryResponse> callback) {
-        respond(request, callback, false);
+//        respond(request, callback, false);
     }
 
     @Override

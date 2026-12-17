@@ -21,9 +21,9 @@ final class AoaProtocol {
     static final String MANUFACTURER = "Newland";
     static final String MODEL = "HiUsb";
     static final String DESCRIPTION = "HiUsb SDK Accessory";
-    static final String VERSION = "2.2.0";
+    static final String VERSION = "2.3.0";
     static final String URI = "com.newlandnpt.sdk.hiusb";
-    static final String SERIAL = "hiusb-2.2.0";
+    static final String SERIAL = "hiusb-2.3.0";
 
     static final int GOOGLE_VID = 0x18D1;
     static final int ACCESSORY_PID = 0x2D00;

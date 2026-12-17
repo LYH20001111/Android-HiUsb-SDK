@@ -20,6 +20,12 @@ public class HiUsbPaymentServiceImpl extends HiUsbPaymentService {
         response.success = request.amount > 0L;
         response.message = request.channel == null ? "default" : request.channel;
         HiUsbDeviceDemoActivity.toast("HiUsbDemo_01 收到支付请求: " + request.orderId);
+
+        try {
+            Thread.sleep(5000);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        }
         callback.onSuccess(response);
     }
 }

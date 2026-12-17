@@ -82,10 +82,8 @@ public final class EnvelopeCodec {
         JsonReader reader = JsonReader.of(buffer);
         try {
             Map<String, Object> fields = JsonTrees.readObject(reader);
+            // 未知类型解析为 UNKNOWN 而不是抛异常：新版本对端发来的扩展消息不能拖垮旧会话
             MessageType type = MessageType.fromWireName(JsonTrees.asString(fields.get(Protocol.FIELD_TYPE)));
-            if (type == null) {
-                throw new RpcProtocolException("missing or unknown message type");
-            }
             Envelope envelope = new Envelope()
                     .type(type)
                     .protocolVersion(JsonTrees.asInt(fields.get(Protocol.FIELD_PROTOCOL_VERSION), 0))

@@ -12,6 +12,7 @@ import com.newlandnpt.sdk.hiusb.rpc.Envelope;
 import com.newlandnpt.sdk.hiusb.rpc.EnvelopeCodec;
 import com.newlandnpt.sdk.hiusb.rpc.MessageType;
 import com.newlandnpt.sdk.hiusb.rpc.Protocol;
+import com.newlandnpt.sdk.hiusb.rpc.ProtocolNegotiator;
 import com.newlandnpt.sdk.hiusb.rpc.RegistryCodec;
 import com.newlandnpt.sdk.hiusb.rpc.RpcProtocolException;
 import com.newlandnpt.sdk.hiusb.rpc.RpcStatus;
@@ -147,6 +148,8 @@ public final class HiUsbDeviceRuntime {
         private final Map<String, Map<String, HiUsbServices>> services = new LinkedHashMap<>();
         private final AtomicBoolean closed = new AtomicBoolean(false);
         private volatile String sessionId;
+        /** 本会话使用的协议版本；握手完成前等于本端最高版本 */
+        private volatile int sessionProtocolVersion = Protocol.MAX_SUPPORTED_VERSION;
         private volatile ScheduledFuture<?> heartbeat;
 
         DeviceSession(HiUsbTransport transport) {
@@ -209,15 +212,20 @@ public final class HiUsbDeviceRuntime {
         }
 
         private void handleHandshake(Envelope envelope) {
-            int version = envelope.protocolVersion();
-            if (envelope.payload() != null && envelope.payload().get(Protocol.FIELD_PROTOCOL_VERSION) instanceof Number) {
-                version = ((Number) envelope.payload().get(Protocol.FIELD_PROTOCOL_VERSION)).intValue();
+            ProtocolNegotiator.Range remote = ProtocolNegotiator.readRange(envelope.payload());
+            if (remote == null) {
+                sendError(envelope.requestId(), RpcStatus.INVALID_REQUEST, HiUsbErrorCode.HANDSHAKE_FAILED,
+                        "handshake without protocol version range");
+                close(HiUsbErrorCode.HANDSHAKE_FAILED, "handshake without protocol version range");
+                return;
             }
-            if (version != Protocol.VERSION) {
+            int negotiated = ProtocolNegotiator.negotiate(Protocol.LOCAL_RANGE, remote);
+            if (negotiated == ProtocolNegotiator.INCOMPATIBLE) {
+                String message = "no common protocol version: device " + Protocol.LOCAL_RANGE.describe()
+                        + ", host " + remote.describe();
                 sendError(envelope.requestId(), RpcStatus.INVALID_REQUEST,
-                        HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH,
-                        "protocol version " + version + " is not supported");
-                close(HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH, "protocol version mismatch");
+                        HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH, message);
+                close(HiUsbErrorCode.PROTOCOL_VERSION_MISMATCH, message);
                 return;
             }
             String incomingSession = envelope.sessionId();
@@ -226,6 +234,7 @@ public final class HiUsbDeviceRuntime {
                         "handshake without sessionId");
                 return;
             }
+            sessionProtocolVersion = negotiated;
             String previousSession = sessionId;
             sessionId = incomingSession;
             if (previousSession != null && !previousSession.equals(incomingSession)) {
@@ -233,20 +242,21 @@ public final class HiUsbDeviceRuntime {
             }
             send(new Envelope()
                     .type(MessageType.HANDSHAKE)
-                    .protocolVersion(Protocol.VERSION)
+                    .protocolVersion(sessionProtocolVersion)
                     .sessionId(sessionId)
                     .requestId(envelope.requestId())
                     .payloadOf(Protocol.ROLE, Protocol.ROLE_DEVICE,
-                            Protocol.FIELD_PROTOCOL_VERSION, Protocol.VERSION,
+                            Protocol.FIELD_MIN_VERSION, Protocol.MIN_SUPPORTED_VERSION,
+                            Protocol.FIELD_MAX_VERSION, Protocol.MAX_SUPPORTED_VERSION,
                             Protocol.FIELD_HEARTBEAT_INTERVAL, config.heartbeatIntervalMillis(),
                             "sdkVersion", Protocol.SDK_VERSION));
             send(new Envelope()
                     .type(MessageType.APP_REGISTRY)
-                    .protocolVersion(Protocol.VERSION)
+                    .protocolVersion(sessionProtocolVersion)
                     .sessionId(sessionId)
                     .payload(RegistryCodec.encode(apps)));
             startHeartbeat();
-            HiUsbLog.i(TAG, "session established: " + sessionId);
+            HiUsbLog.i(TAG, "session established: " + sessionId + ", protocol " + sessionProtocolVersion);
         }
 
         /** 定期发送心跳，主机侧据此判断设备端是否还存活（被强杀时不会有任何关闭通知） */
@@ -262,7 +272,7 @@ public final class HiUsbDeviceRuntime {
                     }
                     send(new Envelope()
                             .type(MessageType.HEARTBEAT)
-                            .protocolVersion(Protocol.VERSION)
+                            .protocolVersion(sessionProtocolVersion)
                             .sessionId(boundSessionId));
                 }
             }, interval, interval, TimeUnit.MILLISECONDS);
@@ -347,7 +357,7 @@ public final class HiUsbDeviceRuntime {
         void sendError(String requestId, RpcStatus status, int code, String message) {
             Envelope response = new Envelope()
                     .type(MessageType.RESPONSE)
-                    .protocolVersion(Protocol.VERSION)
+                    .protocolVersion(sessionProtocolVersion)
                     .sessionId(sessionId)
                     .requestId(requestId)
                     .status(status)
@@ -368,7 +378,7 @@ public final class HiUsbDeviceRuntime {
             }
             send(new Envelope()
                     .type(MessageType.RESPONSE)
-                    .protocolVersion(Protocol.VERSION)
+                    .protocolVersion(sessionProtocolVersion)
                     .sessionId(sessionId)
                     .requestId(requestId)
                     .status(RpcStatus.SUCCESS)
@@ -412,6 +422,7 @@ public final class HiUsbDeviceRuntime {
             }
             stopHeartbeat();
             sessionId = null;
+            sessionProtocolVersion = Protocol.MAX_SUPPORTED_VERSION;
             releaseServices();
             transport.close();
             HiUsbLog.i(TAG, "session closed: code=" + code + ", message=" + message);
